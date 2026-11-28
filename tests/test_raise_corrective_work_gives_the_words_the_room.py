@@ -44,9 +44,11 @@ def test_what_needs_doing_is_at_least_as_wide_as_the_machine_list(browser, live_
     try:
         live_server.sign_in(context)
         page = context.new_page()
-        page.goto(f"{live_server.base}/dashboard/maintenance", wait_until="load", timeout=30000)
-        page.click('button.tab[data-tab="work"]')
-        page.wait_for_selector("#cm-summary", state="visible", timeout=10000)
+        # The hash picks the tab when the page's own tab code starts, and the
+        # row shows once the gate has read this account's capabilities; a
+        # click on the tab before either had run left it hidden on CI.
+        page.goto(f"{live_server.base}/dashboard/maintenance#work", wait_until="load", timeout=30000)
+        page.wait_for_selector("#cm-summary", state="visible", timeout=20000)
         widths = page.evaluate(
             "() => ['#cm-machine', '#cm-summary', '#cm-reason']"
             ".map((s) => document.querySelector(s).getBoundingClientRect().width)")
