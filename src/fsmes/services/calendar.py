@@ -353,9 +353,11 @@ def nothing_to_window(session: Session, equipment_id: int | None) -> str:
     every = list(session.scalars(
         select(ShiftPattern).where(ShiftPattern.active.is_(True))))
     if not every:
-        return ("this plant has no shift patterns, so nothing can be windowed by "
-                "shift - define them in master data (a plant pack's shifts.json, "
-                "or `fsmes` master data) before asking for one")
+        # Plain words: a supervisor reads this on the Maintenance page's Due
+        # tab (the manager's word in Scott's name, 2026-11-28), and a file
+        # name and a command were the setter-up's words, not his.
+        return ("this plant has no shift patterns yet, so there is no shift to "
+                "show or to count by. Add them on the Schedule page, under Orders")
     lines = sorted({p.equipment.code for p in every if p.equipment})
     scope = f"machine {equipment_id}" if equipment_id else "the whole site"
     return (f"every shift pattern here belongs to one line ({', '.join(lines)}), "
