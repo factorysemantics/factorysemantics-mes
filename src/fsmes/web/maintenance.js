@@ -189,12 +189,19 @@ function shiftRow(o) {
   return li;
 }
 
+/* The server's reason is written to sit inside a sentence; on its own line
+   it starts with a capital. */
+function sentenceCase(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 async function loadShift() {
   const s = await api("/maintenance/shift");
   $("#shift-key").textContent = s.shift ? `— ${s.shift.key}` : "";
   /* The server's sentence, verbatim. The screen's job is to make it big. */
   $("#shift-sentence").textContent = s.sentence
-    || (s.why_empty || "No shift pattern covers this moment, so there is no shift to read.");
+    || (s.why_empty ? sentenceCase(s.why_empty) + "."
+      : "No shift pattern covers this moment, so there is no shift to read.");
 
   const counts = s.counts || {};
   /* The rows that came with the read, in reading order; the numbers in the
@@ -569,8 +576,9 @@ async function loadRoster() {
   box.replaceChildren();
   if (!crew.shift) {
     $("#roster-count").textContent = "— no shift";
-    $("#roster-shift").textContent = crew.why_empty
-      || "No shift pattern covers this moment, so nobody is rostered.";
+    /* Why there is no shift is said once, at the top of this tab; the
+       roster only says what it means for the roster. */
+    $("#roster-shift").textContent = "";
     box.append(el("p", "muted", "Nobody is on, because the plant has no shift now."));
     return;
   }
