@@ -88,7 +88,8 @@ def test_the_counts_arriving_late_do_not_move_the_search_box(plant):
                        lambda route: (time.sleep(1.5), route.continue_()))
             page.goto(f"{plant.base}/dashboard/quality")
             page.wait_for_selector('[data-assist="nc-search"]', state="visible", timeout=20000)
-            box = '() => { const r = document.querySelector(\'[data-assist="nc-search"]\').getBoundingClientRect(); return [r.left, r.width]; }'
+            box = ("() => { const r = document.querySelector('[data-assist=\"nc-search\"]')"
+                   ".getBoundingClientRect(); return [r.left, r.width]; }")
             before = page.evaluate(box)
             page.wait_for_function(
                 "() => /·/.test(document.querySelector('#n-status option')?.textContent || '')",
