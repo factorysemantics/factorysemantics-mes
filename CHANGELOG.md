@@ -12,6 +12,15 @@ goes under Honesty with a migration line, so plant people can find it.
 
 ### Added
 
+- **A maintenance request says who pays for it.** On Maintenance > Work each
+  request has a line such as "Pays CC-MOULD01 · from Moulding line FORK1",
+  and History has a Pays column: the same words the 3D view's panel shows,
+  worked out when the page is read from the order's machine or part
+  (`services/masterdata.who_pays`, the rule the panel now also calls).
+  Nothing is stored on the order and there is no amount. Where nobody up the
+  tree has set a cost center it says "no cost center set" - the panel too,
+  which used to say "none said, here or above". Every order the
+  maintenance API returns carries `pays`.
 - **A cutlery scene where a failed heater band is caught at the palletizer.**
   `labs/cutlery/scenes/cold-band-to-pallet.json` is coil-out's breakdown on a
   night shift: FORK1's mould runs cold, its forks short, for about thirty line

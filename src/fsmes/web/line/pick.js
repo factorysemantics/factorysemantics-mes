@@ -253,8 +253,7 @@ export class Picker {
   }
 
   costCentre(node) {
-    if (!node.cost_center) return "none said, here or above";
-    return node.cost_center_from ? `${node.cost_center} · from ${node.cost_center_from}` : `${node.cost_center} · its own`;
+    return window.FS.paysText(node);
   }
 
   repairsView(repairs, machine) {
