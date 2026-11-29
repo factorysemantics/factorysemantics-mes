@@ -338,13 +338,11 @@ def _what_it_is_and_who_pays(db: Session, node: Equipment, repairs: dict) -> dic
     """What the 3D view's panel says of a machine or a part: who pays for it,
     and from where (its own, or inherited from the mould or the line, as Setup
     shows it), and the repair orders open on it."""
-    holder = masterdata.cost_center_holder(db, node)
     open_here = repairs.get(node.id, [])
     return {
         "what": masterdata.what_it_is(node),
-        "cost_center": holder.cost_center if holder is not None else None,
+        **masterdata.who_pays(db, node),
         "own_cost_center": node.cost_center,
-        "cost_center_from": holder.name if holder is not None and holder is not node else None,
         "place": None if (held := masterdata.position(node)) is None
         else {"x": held[0], "y": held[1], "z": held[2]},
         "repairs": [_repair(order) for order in open_here],

@@ -521,6 +521,17 @@
     return { items, total, complete: items.length >= total };
   };
 
+  /* Who pays, in the one wording every screen uses: "CC-MOULD01 · from
+     Moulding line FORK1", "CC-MOULD01 · its own", or "no cost center set"
+     when nobody up the tree has said. Takes what `services/masterdata.who_pays`
+     sent (`cost_center`, `cost_center_from`); the 3D panel and the
+     maintenance rows both call it, so they read the same. */
+  FS.paysText = function paysText(pays) {
+    if (!pays || !pays.cost_center) return "no cost center set";
+    return pays.cost_center_from ? `${pays.cost_center} · from ${pays.cost_center_from}`
+      : `${pays.cost_center} · its own`;
+  };
+
   /* "— 25 of 306", or "— 25 of 41 matching, 306 in the plant": the count
      always says what it covers (STYLE.md rule 4). */
   FS.countText = function countText(page, allCount, where) {
