@@ -447,12 +447,12 @@ js = "[...document.querySelectorAll('#history-table tbody tr')].some((r) => r.te
 [[step]]
 do = "say"
 line = "History keeps the job: what was found, and who did it. Nobody typed the name; it is whoever was signed in."
-at = "#history-table tbody tr:has-text(\"PM-00001\") td:nth-child(8)"
+at = "#history-table tbody tr:has-text(\"PM-00001\") td:nth-child(9)"
 
 [[step]]
 do = "say"
 line = "Down, in minutes, is the time between Start and Complete. The screen never asked whether the mould actually stopped."
-at = "#history-table tbody tr:has-text(\"PM-00001\") td:nth-child(7)"
+at = "#history-table tbody tr:has-text(\"PM-00001\") td:nth-child(8)"
 
 [[step]]
 do = "mark"
