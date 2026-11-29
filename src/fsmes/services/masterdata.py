@@ -248,6 +248,19 @@ def cost_center_holder(session: Session, equipment: Equipment) -> Equipment | No
     return None
 
 
+def who_pays(session: Session, node: Equipment) -> dict:
+    """Who pays for work on a machine or a part, as every screen says it:
+    the cost center it bills to, and the name of the node that cost center
+    is inherited from (None when it is the node's own, or when nobody up the
+    tree has said - then `cost_center` is None too). The 3D view's panel and
+    a maintenance order both read it here, so they cannot disagree."""
+    holder = cost_center_holder(session, node)
+    return {
+        "cost_center": holder.cost_center if holder is not None else None,
+        "cost_center_from": holder.name if holder is not None and holder is not node else None,
+    }
+
+
 def get_equipment(session: Session, code: str) -> Equipment:
     obj = session.scalar(select(Equipment).where(Equipment.code == code))
     if obj is None:
