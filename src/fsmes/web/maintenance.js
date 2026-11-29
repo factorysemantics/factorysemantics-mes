@@ -665,6 +665,7 @@ async function loadWork() {
     }
     if (o.needs_stop) line.append(" · needs the machine stopped");
     what.append(line);
+    what.append(el("div", "muted small pays", `Pays ${FS.paysText(o.pays)}`));
     li.append(what);
     if (FS.can("maintenance.perform")) {
       /* An assigned job is started, not completed: the button on it has to be
@@ -819,12 +820,13 @@ async function loadHistory() {
   const done = page.items;
   const body = $("#history-table tbody");
   body.replaceChildren();
-  if (!done.length) { const tr = el("tr"); const td = el("td", "muted", "No completed work matches."); td.colSpan = 9; tr.append(td); body.append(tr); }
+  if (!done.length) { const tr = el("tr"); const td = el("td", "muted", "No completed work matches."); td.colSpan = 10; tr.append(td); body.append(tr); }
   for (const o of done) {
     const tr = el("tr");
     tr.append(el("td", "code", o.code));
     const where = el("td"); where.append(onLink(o)); tr.append(where);
     tr.append(el("td", "muted", o.kind));
+    tr.append(el("td", "muted small pays", FS.paysText(o.pays)));
     tr.append(el("td", null, o.summary));
     tr.append(el("td", "muted small", o.findings || ""));
     tr.append(el("td", "small", o.part_code ? `${fmt.qty(o.part_qty)} × ${o.part_code}${o.part_name ? " — " + o.part_name : ""}` : ""));
