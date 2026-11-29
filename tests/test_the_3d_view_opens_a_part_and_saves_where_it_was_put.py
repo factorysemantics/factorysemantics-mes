@@ -159,3 +159,22 @@ def test_an_engineer_moves_the_melt_sensor_and_after_a_reload_it_is_where_it_was
     origin = page.evaluate("() => window.__line.scene.origin")
     assert marker["at"] == pytest.approx([put["x"] - origin, put["z"], -put["y"]], abs=0.011)
     context.close()
+
+
+def test_the_melt_sensor_is_a_small_bead_and_keeps_its_click_target(chromium, plant):
+    """A pale 10 cm balloon on a stick read as a toy, not a sensor (the
+    manager's word in Scott's name, 2026-11-28). Its head is small now; the
+    invisible sphere a click lands on is as big as it was, so it is as easy
+    to hit - the engineer's test above clicks it."""
+    context = _signed_in(chromium, plant, "SUP", "supervisor")
+    page = context.new_page()
+    _open(page, plant)
+    sizes = page.evaluate(
+        """(code) => {
+          const head = window.__line.picker.markers.get(code).head;
+          const target = head.children.find((c) => c.userData.part === code && c !== head);
+          return { head: head.geometry.parameters.radius, target: target.geometry.parameters.radius };
+        }""", SENSOR)
+    assert sizes["head"] <= 0.05, sizes
+    assert sizes["target"] == pytest.approx(0.26), sizes
+    context.close()
