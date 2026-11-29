@@ -132,7 +132,14 @@ def test_the_panel_offers_the_other_agent_and_sends_the_kind_it_says_it_will(
     try:
         switch = page.locator("#assist-kind")
         assert switch.count() == 1, "the panel offers no way to reach the other agent"
-        assert switch.inner_text() == "Ask the analyst"
+        assert switch.inner_text() == "Switch to the analyst"
+        # Only the send button says "Ask": a walk on 2026-11-28 (card
+        # 2026-11-28-guide-adjust-control-limits) pressed "Ask the analyst"
+        # for it, and the question it had typed was never sent.
+        asks = page.evaluate(
+            """() => [...document.querySelectorAll('.assist-head button, .assist-ask button')]
+                     .map(b => b.textContent.trim()).filter(t => /^Ask\\b/.test(t))""")
+        assert asks == ["Ask"], asks
 
         _say(page, "how did the line run?")
         _wait_for_bot_line(page, "kind=floor")
