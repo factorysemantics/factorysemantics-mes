@@ -206,7 +206,7 @@ that the assistant in the panel can propose it to whoever signs it. It does
 not say the person's role is the obstacle, because it is not.
 
 **Where to find it.** The Assistant panel on any screen has one button —
-*Ask the analyst* — which starts a fresh conversation with the other agent.
+*Switch to the analyst* — which starts a fresh conversation with the other agent.
 A conversation belongs to one agent for its whole life: its tools, its
 prompt and its budget were read from that agent when it opened, so switching
 starts a new one rather than handing the old one over.
