@@ -246,14 +246,14 @@ timeout = 420
 [[step]]
 do = "say"
 line = "History: CM-00001 closed, with the technician's findings."
-at = "#history-table tbody tr:has-text(\"CM-00001\") td:nth-child(5)"
+at = "#history-table tbody tr:has-text(\"CM-00001\") td:nth-child(6)"
 label = "findings"
 hold = 6.0
 
 [[step]]
 do = "say"
 line = "And forty-two minutes down."
-at = "#history-table tbody tr:has-text(\"CM-00001\") td:nth-child(6)"
+at = "#history-table tbody tr:has-text(\"CM-00001\") td:nth-child(8)"
 label = "42 min down"
 hold = 5.0
 

@@ -1,0 +1,134 @@
+{
+ "_what": "The coil-out breakdown, caught at the palletizer instead of at the mould. Heater zone 2 of FORK1's mould barrel burns out at line minute 30 and the melt sags from 214 to about 199 C while the setpoint holds, as in coil-out.json, which this extends. The difference is the night shift: nobody is watching the length chart, so the mould runs cold, making short and light forks, for about thirty line minutes. The pallets built in that stretch carry a certificate with fork length Cpk under 1.0, while the ones built before the fault were above 1.33; the trace from a failed pallet goes back to FORK1's mould. Then the mould is stopped at minute 68, the corrective order is raised, worked and closed as in coil-out (42 minutes down), and after the restart at minute 110 the mould runs healthy for thirty minutes more, so the trend and the chart are seen to recover. No quality hold: the MES has none. Built into a copy of the cutlery pack by labs/cutlery/scene.py, which writes the answer key beside it; the pack on disk is not touched, and the everyday shift does not change. The design Scott reviewed is the crew's reports/sim-designs/2026-11-29-one-fault-whole-line-film.md.",
+ "extends": "coil-out.json",
+ "name": "cold-band-to-pallet",
+ "speed": 10,
+ "_speed": "Ten times, as coil-out and hot-mould: FORK1's 140-minute hour is fourteen minutes of wall clock - three healthy, three and a half sagging and running cold, four and a bit down, three healthy after the restart. A pallet's certificate reads about 1,600 line seconds of checks, so the cold stretch holds one pallet wholly and the healthy stretches before and after hold one each.",
+ "lines": {
+  "FORK1": {
+   "duration_s": 8400,
+   "events": [
+    {
+     "type": "down",
+     "station": "Mold",
+     "start": 600,
+     "end": 690
+    },
+    {
+     "type": "micro_stops",
+     "station": "Mark",
+     "every_s": [
+      240,
+      420
+     ],
+     "duration_s": [
+      6,
+      14
+     ]
+    }
+   ],
+   "_events": "FORK1's everyday events, less its changeover at 3000-3060, as coil-out: that minute falls inside the cold stretch here, and a line stopped and set up again in the middle of the night would be a person at the mould who could have seen the chart. The everyday 90-second stop at minute 10 stays - a warm stop, which the floor's breakdown watch leaves alone."
+  }
+ },
+ "events": {
+  "FORK1": [
+   {
+    "type": "drift",
+    "station": "Mold",
+    "analog": "MeltTemp",
+    "start": 1800,
+    "end": 2520,
+    "to": 199.0,
+    "_why": "Minute 30: heater zone 2 opens. The three bands left cannot hold the barrel, and over twelve line minutes the melt sags from its 214 C base to 199 C. The setpoint (MeltTempSP) does not move; the actual walks away from it, cold."
+   },
+   {
+    "type": "offset",
+    "station": "Mold",
+    "analog": "MeltTemp",
+    "start": 2520,
+    "end": 5880,
+    "offset": -15.0,
+    "_why": "And stays there, 15 C under, while the mould runs on unwatched to minute 68, and through the stop, the finding and the wait for the band from the stores (minutes 68-98)."
+   },
+   {
+    "type": "drift",
+    "station": "Mold",
+    "analog": "MeltTemp",
+    "start": 5880,
+    "end": 6600,
+    "from": 199.0,
+    "to": 214.0,
+    "_why": "Minute 98: the band is replaced and the barrel heats back up to 214 C over twelve minutes, before the mould is restarted at 110."
+   },
+   {
+    "type": "scrap_burst",
+    "station": "Mold",
+    "start": 2160,
+    "end": 2400,
+    "scrap_pct": 6.0,
+    "_why": "From minute 36 the melt is under 206 C and cold plastic short-fills the cavity: scrap at the mould climbs from its everyday 0.4 %..."
+   },
+   {
+    "type": "scrap_burst",
+    "station": "Mold",
+    "start": 2400,
+    "end": 4080,
+    "scrap_pct": 12.0,
+    "_why": "...to about 12 % by minute 40, and stays there until the stop. The machine counts its rejects; on a night shift nobody reads the count. The forks it does not reject are short and light, and they go on down the line to the pallets."
+   },
+   {
+    "type": "down",
+    "station": "Mold",
+    "start": 4080,
+    "end": 6600,
+    "_why": "Minute 68, about thirty line minutes after the length chart fired with nobody watching it: a pallet's certificate has failed at the palletizer, its trace goes back to FORK1's mould, and the mould is stopped. It stands down 42 minutes, as in coil-out - six finding zone 2 open circuit, twenty-four waiting for a band from the stores, twelve replacing it and heating back up - and is restarted at minute 110 with its first forks good."
+   }
+  ]
+ },
+ "answer": {
+  "_what": "The true answers, as coil-out's (the minutes are the scene's, the counts read from the generated hour by scene.py, the prices the design's and made up), and the pallets: each window below is one pallet's worth of fork length checks, about 1,600 line seconds, the span a certificate reads from its first piece to its close (coa.gather_pallet). scene.py writes the Cpk of each, from the same check stream as the chart, and the minute the melt is back in its band. On a live plant a pallet's window falls where the replay's start puts it, so its Cpk is near the key's, not equal to it.",
+  "line": "FORK1",
+  "machine": "FORK1_Mold",
+  "tag": "MeltTemp",
+  "characteristic": "UT-FORK length_mm",
+  "failed": {
+   "zone": 2,
+   "part": "barrel heater band, zone 2",
+   "at_s": 1800
+  },
+  "band_sigmas": 2,
+  "pallets": [
+   {
+    "name": "before",
+    "from_s": 200,
+    "to_s": 1800,
+    "_why": "Built wholly before the fault, after the everyday stop at minute 10."
+   },
+   {
+    "name": "cold",
+    "from_s": 2480,
+    "to_s": 4080,
+    "_why": "Built wholly in the cold stretch: every FORK1 fork in it made with the melt under 206 C, up to the stop."
+   },
+   {
+    "name": "recovered",
+    "from_s": 6800,
+    "to_s": 8400,
+    "_why": "Built wholly after the restart, from the first good forks to the end of the hour."
+   }
+  ],
+  "part": {
+   "name": "barrel heater band",
+   "quantity": 1,
+   "price": 140.0
+  },
+  "labour": {
+   "people": 1,
+   "rate_per_hour": 60.0
+  },
+  "resin_price_per_kg": 1.5,
+  "_resin_price_per_kg": "Polypropylene at a made-up 1.50 a kilogram; a fork's material is its 3.9 g centre weight of it.",
+  "chart_seed": 7,
+  "currency": "USD"
+ }
+}

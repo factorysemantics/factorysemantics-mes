@@ -10,8 +10,10 @@ from sqlalchemy import func, select
 
 from fsmes.api import export, paging
 from fsmes.api.deps import ActorDep, DbDep, UserDep, require
+from fsmes.config import get_settings
 from fsmes.domain import DispatchRule, MaintenanceOrder, Person
-from fsmes.services import auth, dispatch, maintenance, masterdata
+from fsmes.integrations.erp.base import parts_source
+from fsmes.services import auth, dispatch, maintenance, masterdata, spare_parts
 
 router = APIRouter()
 
@@ -144,7 +146,7 @@ def _names(db) -> dict[str, str]:
     return dict(db.execute(select(Person.code, Person.name)).all())
 
 
-def _order_out(o, names: dict[str, str] | None = None) -> dict:
+def _order_out(db, o, names: dict[str, str] | None = None) -> dict:
     names = names if names is not None else {}
     return {
         "code": o.code, "equipment": o.equipment.code, "kind": o.kind.value,
@@ -152,6 +154,9 @@ def _order_out(o, names: dict[str, str] | None = None) -> dict:
         # band 2 is "Heater band 2, FORK1 Mold", and its machine is the mould.
         "machine": masterdata.machine_of(o.equipment).code,
         "on": masterdata.what_it_is(o.equipment),
+        # Who pays for the work, read now from the machine or part by the
+        # rule the 3D panel uses; nothing is stored on the order, no amount.
+        "pays": masterdata.who_pays(db, o.equipment),
         "status": o.status.value, "summary": o.summary, "reason": o.reason,
         "plan": o.plan.code if o.plan else None,
         "raised_at": o.raised_at, "started_at": o.started_at,
@@ -160,7 +165,7 @@ def _order_out(o, names: dict[str, str] | None = None) -> dict:
         # code - which is a finding and not a blank.
         "performed_by_name": names.get(o.performed_by) if o.performed_by else None,
         "findings": o.findings, "downtime_minutes": o.downtime_minutes,
-        "part_code": o.part_code, "part_qty": o.part_qty,
+        "part_code": o.part_code, "part_qty": o.part_qty, "part_name": o.part_name,
         "document": o.plan.document_code if o.plan else None,
         "skill": o.skill_code, "priority": o.priority,
         # What the job needs of the line. `needs_stop` is why an order can sit
@@ -267,7 +272,7 @@ def orders(
     rows, total = maintenance.history(db, equipment, limit, status=status, kind=kind, q=q,
                                       offset=offset, narrow=narrow)
     names = _names(db)
-    return paging.page([_order_out(o, names) for o in rows], total, limit, offset)
+    return paging.page([_order_out(db, o, names) for o in rows], total, limit, offset)
 
 
 #: The maintenance orders as a spreadsheet: one row per job.
@@ -285,6 +290,7 @@ MAINTENANCE_EXPORT = (
     export.Column("Findings", "findings"),
     export.Column("Down (min)", "downtime_minutes"),
     export.Column("Part used", "part_code"),
+    export.Column("Part name", "part_name"),
     export.Column("Part qty", "part_qty"),
     export.Column("By", "performed_by"),
     export.Column("By (name)", "performed_by_name"),
@@ -326,16 +332,26 @@ def raise_due(db: DbDep, actor: ActorDep) -> dict:
     """
     raised = maintenance.raise_due(db, actor=actor)
     names = _names(db)
-    return {"raised": [_order_out(o, names) for o in raised], "count": len(raised)}
+    return {"raised": [_order_out(db, o, names) for o in raised], "count": len(raised)}
 
 
 @router.post("/corrective", status_code=201, dependencies=[require("maintenance.perform")])
 def corrective(body: CorrectiveIn, db: DbDep, actor: ActorDep) -> dict:
-    return _order_out(maintenance.raise_corrective(
+    return _order_out(db, maintenance.raise_corrective(
         db, equipment_code=body.equipment, summary=body.summary,
         reason=body.reason, skill_code=body.skill, priority=body.priority,
         needs_stop=body.needs_stop, window=body.window,
         actor=actor))
+
+
+@router.get("/parts")
+def parts(db: DbDep) -> dict:
+    """What the close form's Part used box offers: the ERP's parts list
+    (no price), or the codes used before. A read; nothing is written."""
+    settings = get_settings()
+    connected, lister, key = parts_source(settings)
+    return spare_parts.offer(db, connected=connected, lister=lister, key=key,
+                             minutes=settings.erp_parts_copy_minutes)
 
 
 @router.post("/orders/{code}/start", dependencies=[require("maintenance.perform")])
@@ -351,7 +367,7 @@ def start(code: str, db: DbDep, actor: ActorDep, user: UserDep,
     then start it anyway.
     """
     held = auth.capabilities_for(db, user["role"])
-    return _order_out(maintenance.start(
+    return _order_out(db, maintenance.start(
         db, code, actor=actor, capabilities=held,
         performed_by=body.performed_by if body else None), _names(db))
 
@@ -361,7 +377,7 @@ def complete(code: str, body: CompleteIn, db: DbDep, actor: ActorDep,
              user: UserDep) -> dict:
     """Close the job and re-baseline its plan from the work actually done."""
     held = auth.capabilities_for(db, user["role"])
-    return _order_out(maintenance.complete(
+    return _order_out(db, maintenance.complete(
         db, code, findings=body.findings, downtime_minutes=body.downtime_minutes,
         performed_by=body.performed_by, capabilities=held,
         part_code=body.part_code, part_qty=body.part_qty, actor=actor), _names(db))
@@ -404,8 +420,8 @@ def assign(code: str, body: AssignIn, db: DbDep, actor: ActorDep) -> dict:
     something the skills table does not.
     """
     when = datetime.fromisoformat(body.scheduled_for) if body.scheduled_for else None
-    return _order_out(dispatch.assign(db, code, body.person, actor=actor,
-                                      scheduled_for=when), _names(db))
+    return _order_out(db, dispatch.assign(db, code, body.person, actor=actor,
+                                          scheduled_for=when), _names(db))
 
 
 @router.get("/roster")

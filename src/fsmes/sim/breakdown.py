@@ -210,7 +210,7 @@ def answer_key(scene: dict, out_dir: Path, specs: list[dict]) -> dict:
     fired_s = chart_fired_s(scene, out_dir, specs)
 
     centre, cost_centre = _work_and_cost_center(Path(out_dir).parent / "masterdata", machine)
-    return {
+    key = {
         "_what": "The true answers of this scene, in two halves. 'what_happened' is what "
                  "the MES should hold after the replay and what the scene's test checks "
                  "against its database. 'what_the_erp_should_show' is fixed numbers for "
@@ -271,6 +271,58 @@ def answer_key(scene: dict, out_dir: Path, specs: list[dict]) -> dict:
         },
         "places": "coil_places.json (drawn, not measured)",
     }
+    if answer.get("pallets"):
+        # A scene caught at the palletizer: each pallet's capability, and the
+        # minute the melt is back in its band after the stop. Only for a scene
+        # that names pallets, so a key without them is what it always was.
+        what = key["what_happened"]
+        back_s = _first_minute_mean_at_or_over(by_s, tag, low, stop_s)
+        what["minute_melt_back_in_band"] = back_s / 60.0 if back_s is not None else None
+        what["_minute_melt_back_in_band"] = (f"the first line minute from the stop whose mean "
+                                             f"{tag} is at or over {low:g} again")
+        what["pallets"] = pallet_capabilities(scene, out_dir, specs)
+    return key
+
+
+def _first_minute_mean_at_or_over(by_s: dict[int, dict], tag: str, low: float,
+                                  after_s: int) -> int | None:
+    """The first whole line minute from `after_s` whose mean reading is `low` or more."""
+    last = max(by_s)
+    for start in range(after_s, last - 59, 60):
+        values = [float(by_s[t][tag]) for t in range(start, start + 60)
+                  if t in by_s and by_s[t][tag] not in ("", None)]
+        if values and sum(values) / len(values) >= low:
+            return start
+    return None
+
+
+def pallet_capabilities(scene: dict, out_dir: Path, specs: list[dict]) -> list[dict]:
+    """The Cpk of the chart's characteristic over each pallet window the scene's
+    answer names, from the same seeded check stream as `chart_fired_s`, by the
+    MES's own capability arithmetic. A pallet's certificate reads the checks
+    from its first piece to its close (`coa.gather_pallet`); a window is that
+    span, in the line's seconds."""
+    answer = scene["answer"]
+    material, name = answer["characteristic"].split()
+    spec = next(s for s in specs if (s["material"], s["characteristic"]) == (material, name))
+    stream = check_stream(scene, out_dir, answer["characteristic"],
+                          int(answer.get("chart_seed", 7)))
+    out = []
+    for pallet in answer["pallets"]:
+        lo, hi = int(pallet["from_s"]), int(pallet["to_s"])
+        taken = [(mould, v) for t, mould, v in stream if lo <= t < hi]
+        values = [v for _, v in taken]
+        cap = spc.capability(values, spec["min"], spec["max"], fewest=spc.MIN_POINTS)
+        out.append({
+            "name": pallet["name"],
+            "from_minute": round(lo / 60.0, 1),
+            "to_minute": round(hi / 60.0, 1),
+            "checks": len(values),
+            "checks_off_the_machine": sum(1 for m, _ in taken if m == answer["machine"]),
+            "mean": round(cap["centre"], 3) if cap else None,
+            "cpk": round(cap["cpk"], 2) if cap else None,
+        })
+    return out
 
 
 def _work_and_cost_center(masterdata: Path, machine: str) -> tuple[str | None, str | None]:

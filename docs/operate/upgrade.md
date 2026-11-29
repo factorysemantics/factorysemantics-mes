@@ -12,20 +12,21 @@ changes meaning without anyone noticing is worse than one that breaks.
 
 ## 0.5.0 to 0.6.0
 
-**Two migrations** — 0.5.0's head was `c8e2f4a6d1b7`; 0.6.0's is
-`e7b2d4f9a1c3`. Both add; neither changes or removes a row:
+**Three migrations** — 0.5.0's head was `c8e2f4a6d1b7`; 0.6.0's is
+`b4e9c2a7d815`. Each adds; none changes or removes a row:
 
 | Migration | What it adds |
 |---|---|
 | `f3a9c1d27b64` | two tables: `gauge_studies` and `gauge_study_readings`, for the gauge studies module. Made whether or not a plant switches the module on; a plant that never plans a study has nothing in them |
 | `e7b2d4f9a1c3` | two columns on `maintenance_orders`: `part_code`, `part_qty`. Empty means no part was recorded, which is every repair order you have |
+| `b4e9c2a7d815` | one column on `maintenance_orders`: `part_name`, the part's name as the ERP's parts list gave it when the job closed. Empty on every job closed before, and on a job whose part the ERP did not list |
 
 ```bash
 pg_dump -Fc -d yourplantdb -f before-0.6.0.dump  # first, always (on SQLite: fsmes backup)
 py -m pip install --upgrade factorysemantics-mes  # or: pipx upgrade factorysemantics-mes
 fsmes --version                                   # 0.6.0
-fsmes db-status --pack packs/yourplant            # behind: c8e2f4a6d1b7, head e7b2d4f9a1c3
-fsmes init-db   --pack packs/yourplant            # c8e2f4a6d1b7 -> e7b2d4f9a1c3
+fsmes db-status --pack packs/yourplant            # behind: c8e2f4a6d1b7, head b4e9c2a7d815
+fsmes init-db   --pack packs/yourplant            # c8e2f4a6d1b7 -> b4e9c2a7d815
 fsmes db-status --pack packs/yourplant            # should now agree; it exits non-zero if not
 ```
 
@@ -50,7 +51,8 @@ exist. A fresh home is the clean way to see 0.6.0's plant:
 `fsmes demo cutlery --home <a new folder>` builds 195 rows with 61 cost
 centers, and the old home is left as it was.
 
-**Tried, and how far.** On 2026-11-28, all on Linux:
+**Tried, and how far.** On 2026-11-29, all on Linux (the PostgreSQL and
+bottling trials were run again after the third migration landed):
 
 - *PostgreSQL.* A schema made by the 0.5.0 wheel from PyPI (`init-db`, then
   `seed`) on an empty PostgreSQL 18.6, then the 0.6.0 wheel:
@@ -58,17 +60,17 @@ centers, and the old home is left as it was.
   ```text
   $ fsmes db-status
   Current: c8e2f4a6d1b7
-  Head:    e7b2d4f9a1c3
+  Head:    b4e9c2a7d815
   The database is behind. Bring it up with `fsmes init-db`.
   $ fsmes init-db
-  Database schema upgraded: c8e2f4a6d1b7 -> e7b2d4f9a1c3.
+  Database schema upgraded: c8e2f4a6d1b7 -> b4e9c2a7d815.
   $ fsmes db-status
-  Current: e7b2d4f9a1c3
-  Head:    e7b2d4f9a1c3
+  Current: b4e9c2a7d815
+  Head:    b4e9c2a7d815
   The database is at the current schema.
   ```
 
-  The two tables and two columns were there. Served by 0.6.0, `/health`,
+  The two tables and three columns were there. Served by 0.6.0, `/health`,
   `/masterdata/equipment`, `/analysis/oee`, `/dashboard/summary` and
   `/maintenance/orders` answered 200.
 - *The demo plant.* `fsmes demo bottling` from the 0.5.0 wheel off PyPI in an
@@ -76,15 +78,15 @@ centers, and the old home is left as it was.
   `fsmes demo bottling`, nothing else typed:
 
   ```text
-  bottling: database backed up to .../data/bottling.db.pre-migrate-20261128-054632, schema c8e2f4a6d1b7 -> e7b2d4f9a1c3
+  bottling: database backed up to .../data/bottling.db.pre-migrate-20261129-110556, schema c8e2f4a6d1b7 -> b4e9c2a7d815
   ```
 
   `fsmes db-status --plant bottling` said the current schema; the same five
   reads answered 200. A write sent with `Idempotency-Key` (what the
   assistant's "Do it" sends) answered 500 under 0.5.0 and 201 under 0.6.0.
   It stopped clean.
-- *The cutlery plant*, made by 0.5.0 and started under 0.6.0: the schema
-  came up the same way, and the pack copy behaved as described above.
+- *The cutlery plant*, made by 0.5.0 and started under 0.6.0 (tried on
+  2026-11-28, before the third migration): the schema came up the same way, and the pack copy behaved as described above.
 
 ## 0.4.2 to 0.5.0
 

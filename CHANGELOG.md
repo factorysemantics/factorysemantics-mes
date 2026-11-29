@@ -175,6 +175,37 @@ goes under Honesty with a migration line, so plant people can find it.
 - **Dependencies.** typer 0.29, fastapi 0.162.5, anthropic 2.8, playwright
   1.65.1, opentelemetry-api 1.45.2, among others. (#249, #260)
 
+- **A maintenance request says who pays for it.** On Maintenance > Work each
+  request has a line such as "Pays CC-MOULD01 · from Moulding line FORK1",
+  and History has a Pays column: the same words the 3D view's panel shows,
+  worked out when the page is read from the order's machine or part
+  (`services/masterdata.who_pays`, the rule the panel now also calls).
+  Nothing is stored on the order and there is no amount. Where nobody up the
+  tree has set a cost center it says "no cost center set" - the panel too,
+  which used to say "none said, here or above". Every order the
+  maintenance API returns carries `pays`. (#352)
+
+- **A cutlery scene where a failed heater band is caught at the palletizer.**
+  `labs/cutlery/scenes/cold-band-to-pallet.json` is coil-out's breakdown on a
+  night shift: FORK1's mould runs cold, its forks short, for about thirty line
+  minutes, so a pallet built then has fork length Cpk under 1.0 while one built
+  before had over 1.33; then the stop, the repair, and thirty healthy minutes.
+  A scene's answer key may now name pallet windows, and `scene.py` writes the
+  Cpk of each. The everyday plant and the other scenes do not change. (#353)
+
+- **Part used offers the ERP's own parts list.** Closing a repair order, on
+  Maintenance and on the station screen, the Part used box offers the ERP's
+  parts as you type: code, name and the count in stores ("SP-HEATER-BAND —
+  Heater band, 3 in stores"). ERPNext (one item group,
+  `MES_ERPNEXT_PARTS_GROUP`), a plain-web ERP (`GET /parts`) and the file
+  connection (`MES_ERP_PARTS_FILE`) each answer; the list is read at
+  `GET /maintenance/parts` and kept in memory for
+  `MES_ERP_PARTS_COPY_MINUTES` (5). The MES keeps no parts list and no price.
+  With no ERP it offers the codes used before on this plant; with the ERP not
+  answering it says so and a typed code still saves; a code the ERP does not
+  list is warned about and saved. The part's name is kept on the order and
+  shown in History and the export. Migration `b4e9c2a7d815`. (#343)
+
 ### Fixed
 
 - **The assistant's "Do it" works again on a fresh install.** On SQLite,
