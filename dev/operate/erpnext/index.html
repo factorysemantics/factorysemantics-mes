@@ -4676,6 +4676,8 @@ on the ERPNext side. That was wrong.</strong></p>
 <span class="nv">MES_ERPNEXT_COMPANY</span><span class="o">=</span><span class="s2">"Your Company"</span><span class="w">    </span><span class="c1"># optional; empty imports every company on the site</span>
 <span class="nv">MES_ERPNEXT_POST_STOCK_ENTRY</span><span class="o">=</span><span class="nb">true</span><span class="w">     </span><span class="c1"># false records what the MES counted without moving stock</span>
 <span class="nv">MES_ERP_POLL_SECONDS</span><span class="o">=</span><span class="m">5</span>
+<span class="nv">MES_ERPNEXT_PARTS_GROUP</span><span class="o">=</span><span class="s2">"Spare Parts"</span><span class="w">  </span><span class="c1"># the item group the repair order's Part used box offers</span>
+<span class="nv">MES_ERPNEXT_PARTS_WAREHOUSE</span><span class="o">=</span><span class="w">          </span><span class="c1"># optional; empty adds up every warehouse holding the part</span>
 </code></pre></div>
 <p>Username and password (<code>MES_ERPNEXT_USER</code>, <code>MES_ERPNEXT_PASSWORD</code>) work too;
 the defaults are the Frappe development bench's.</p>
@@ -4774,6 +4776,10 @@ a reason to refuse to run.</p>
 </tr>
 </tbody>
 </table>
+<p>The repair order's close form reads the <strong>Items</strong> in the spare-parts item
+group, with their code, name, stock unit and <code>Bin</code> count, to offer them in
+Part used. It never asks for a valuation or a rate. When the job closes, the
+part goes back out as a <strong>Material Issue</strong> against the machine's cost center.</p>
 <p>Machine-counted scrap is recorded on the order itself, not only in a
 comment, because it is the number the plant argues about and ERPNext has
 nowhere native for it.</p>

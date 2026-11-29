@@ -4783,6 +4783,45 @@ message dead at once with "<connector> does not book parts used on repair
 orders; ... recorded in the MES only", and nothing else is held up. ERPNext's
 connector books a submitted Material Issue from the item's warehouse, with
 the key in the remarks.</p>
+<p>A second optional call is <code>list_parts() -&gt; list[SparePart]</code>: the parts the
+ERP holds for repairs, which the repair order's Part used box offers as the
+technician types. A <code>contract.SparePart</code> is four fields - <code>code</code>, <code>name</code>,
+<code>unit</code>, <code>in_stores</code> - and has nowhere to put a price; anything else a row
+carries is dropped when it is made. <code>in_stores</code> is null when the ERP keeps
+no count for the part, never zero. Raise when the ERP does not answer: the
+form then says "the ERP's parts list is not answering" and takes a typed
+code. A connector without the call is not broken either - the form offers
+the codes the plant has used before. The MES holds what it read in memory
+for <code>MES_ERP_PARTS_COPY_MINUTES</code> (5) and writes none of it down. The built-in
+connections answer it this way:</p>
+<table>
+<thead>
+<tr>
+<th>Connection</th>
+<th>Where the list comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>erpnext</code></td>
+<td>items in the item group <code>MES_ERPNEXT_PARTS_GROUP</code> ("Spare Parts"), their <code>Bin</code> counts added up (in <code>MES_ERPNEXT_PARTS_WAREHOUSE</code> when set)</td>
+</tr>
+<tr>
+<td><code>rest</code></td>
+<td><code>GET /parts</code>; the mock ERP answers with three example parts</td>
+</tr>
+<tr>
+<td><code>file</code></td>
+<td>the JSON file at <code>MES_ERP_PARTS_FILE</code> (<code>erp_exchange/parts.json</code>), read and never moved</td>
+</tr>
+</tbody>
+</table>
+<p>A parts file, the smallest example:</p>
+<div class="highlight"><pre><span></span><code><span class="p">[</span>
+<span class="w">  </span><span class="p">{</span><span class="nt">"code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SP-HEATER-BAND"</span><span class="p">,</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Heater band"</span><span class="p">,</span><span class="w"> </span><span class="nt">"unit"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Nos"</span><span class="p">,</span><span class="w"> </span><span class="nt">"in_stores"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span><span class="nt">"code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SP-SEAL-KIT"</span><span class="p">,</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Pump seal kit"</span><span class="p">,</span><span class="w"> </span><span class="nt">"unit"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Nos"</span><span class="p">,</span><span class="w"> </span><span class="nt">"in_stores"</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">}</span>
+<span class="p">]</span>
+</code></pre></div>
 <p><code>fsmes erp requirements</code>, <code>fsmes erp setup</code> and <code>fsmes erp check</code> are these
 three methods and nothing else. They act on whatever <code>MES_ERP_MODE</code> names,
 so your connector gets all three commands the moment it is installed.</p>

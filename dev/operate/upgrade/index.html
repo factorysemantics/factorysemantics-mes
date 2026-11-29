@@ -1801,6 +1801,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#050-to-the-next-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.5.0 to the next release
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#042-to-050" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4679,6 +4690,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#050-to-the-next-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.5.0 to the next release
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#042-to-050" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4984,6 +5006,22 @@ carries an <strong>Honesty</strong> section for anything that changed what a num
 <em>means</em> — a KPI formula, a state mapping, a counter rule. Read that section
 before upgrading a plant that anyone reads numbers off, because a number that
 changes meaning without anyone noticing is worse than one that breaks.</p>
+<h2 id="050-to-the-next-release">0.5.0 to the next release<a class="headerlink" href="#050-to-the-next-release" title="Permanent link">&para;</a></h2>
+<p>Migrations so far, each one adding and none changing a row:</p>
+<table>
+<thead>
+<tr>
+<th>Migration</th>
+<th>What it adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>b4e9c2a7d815</code></td>
+<td>one column on <code>maintenance_orders</code>: <code>part_name</code>, the part's name as the ERP's parts list gave it when the job closed. Empty on every job closed before, and on a job whose part the ERP did not list</td>
+</tr>
+</tbody>
+</table>
 <h2 id="042-to-050">0.4.2 to 0.5.0<a class="headerlink" href="#042-to-050" title="Permanent link">&para;</a></h2>
 <p><strong>Three migrations</strong> — 0.4.2's head was <code>2c6e817b9faf</code>; 0.5.0's is
 <code>c8e2f4a6d1b7</code>. Each one adds columns or tables. None of them changes or
