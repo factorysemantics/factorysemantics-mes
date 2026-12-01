@@ -22,7 +22,7 @@ What is left is small: **a config file, two conversations, and four commands.**
 At a real plant the MES starts as a *shadow MES*. It subscribes to tags and computes what it
 sees — states, downtime, OEE, trends. It writes **nothing** to Kepware or any
 PLC: every machine in a worksheet-generated tag map is marked read-only
-(`order_tag: null`), so there is no code path that writes. That single fact is
+(no `order_tag`), so there is no code path that writes. That single fact is
 what makes the IT and Engineering conversations easy, and it is the honest
 answer to "what happens if it misbehaves?" — nothing, on the plant side.
 
