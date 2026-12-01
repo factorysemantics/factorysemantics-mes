@@ -50,7 +50,7 @@ Worth putting in the same email, because it is what they are actually
 worried about:
 
 - **It does not write.** A tag map generated from the worksheet marks every
-  machine read-only (`order_tag: null`), and with no write target configured
+  machine read-only (no `order_tag`), and with no write target configured
   there is no code path that writes to a tag.
 - **It does not touch the project.** No configuration API, no tags added, no
   users of ours on their server.

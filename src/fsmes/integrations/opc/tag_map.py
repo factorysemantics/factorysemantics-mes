@@ -56,10 +56,12 @@ servers disagree about all of it:
                     (and usually as its `reason_tag` too, so the one value
                     both stops the machine and says why). What such a tag
                     cannot say - starved, blocked, idle - it does not say.
-    order_tag       the writable tag the MES pushes the order code down to, or
-                    null for a read-only source (a CSV replay, a historian, a
-                    server the MES has no write rights on). Null means the
-                    machine is observed but never commanded.
+    order_tag       the writable tag the MES pushes the order code down to.
+                    Opt-in: absent or null means no order code is ever written
+                    to this machine - it is observed, never commanded. A
+                    read-only source (a CSV replay, a historian, a server the
+                    MES has no write rights on) leaves it out. The twin's own
+                    simulator calls it "OrderCode".
     counts          false for equipment that makes nothing it could count: a
                     welding robot inside a cell, whose cell counts the bodies.
                     It subscribes to no GoodCount or ScrapCount, and books no
@@ -89,7 +91,8 @@ servers disagree about all of it:
                     but not both.
 
 Only `equipment` and one of `object`/`node_id`/`nodes` are required; the rest
-default to the twin's own simulator conventions, so existing maps keep working.
+default to the twin's own simulator conventions, except `order_tag`: nothing
+is written to a machine unless its map asks for it.
 
 Beside `machines` a map may carry one `line` block, which is about the line
 rather than any machine on it:
@@ -122,6 +125,8 @@ from fsmes.domain import EquipmentStateName
 from fsmes.kernel.tags import MANIFEST_NAME, SEMANTIC_TAGS
 
 DEFAULT_ANALOG = "Temperature"
+# The name the twin's own simulator gives the order-code node. Never a
+# default for the agent: a machine's map opts in to being written.
 DEFAULT_ORDER_TAG = "OrderCode"
 
 
@@ -142,7 +147,7 @@ class MachineMap:
     extra_tags: tuple[str, ...] = ()
     node_id: str | None = None  # "ns=2;s=Chan.Dev.{tag}" — bypasses browsing
     nodes: dict[str, str] = field(default_factory=dict)  # tag -> full node id
-    order_tag: str | None = DEFAULT_ORDER_TAG  # None = read-only source
+    order_tag: str | None = None  # None = read-only: no order code is written
     state_map: dict[str, EquipmentStateName] = field(default_factory=dict)
     counts: bool = True  # False: no counters, no production booked
     reason_tag: str | None = None  # the tag naming why it stopped
@@ -384,8 +389,8 @@ def load_tag_map(path: Path, manifest: dict | None = None) -> list[MachineMap]:
             extra_tags=_extra_tags(m, tables),
             node_id=m.get("node_id"),
             nodes=dict(m.get("nodes") or {}),
-            # `order_tag` absent = the default writable tag; explicit null = read-only.
-            order_tag=m.get("order_tag", DEFAULT_ORDER_TAG),
+            # Opt-in: absent or null = read-only, no order code is written.
+            order_tag=m.get("order_tag") or None,
             state_map={str(k): EquipmentStateName(v) for k, v in (m.get("state_map") or {}).items()},
             counts=bool(m.get("counts", True)),
             reason_tag=m.get("reason_tag") or None,

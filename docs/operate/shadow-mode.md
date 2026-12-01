@@ -55,11 +55,14 @@ where the work happens, and log the reason:
   evidence and approve it. The OPC agent will not dispatch it. Approved
   recommendations stay approved and unwritten — they are not marked failed,
   because nothing was attempted and a queue full of failures that never
-  happened is a lie about your plant.
-- **Order codes.** Normally the agent writes each machine's next dispatched
-  order into its `OrderCode` tag. That write-back was never approval-gated —
-  a machine gets an order node by default — so it is the path shadow mode
-  most needed to close. It writes nothing and says so once in the log.
+  happened is a lie about your plant. A yes given in shadow mode is never
+  written later: once shadow mode is off, each such recommendation goes
+  back to proposed, with an audit line saying why, and a person approves
+  it again.
+- **Order codes.** The agent writes a machine's next dispatched order into
+  its order tag only if the machine's tag map names one (`order_tag`); left
+  out, nothing is written. Even where it is named, in shadow mode the agent
+  writes nothing and says so once in the log.
 - **The ERP file inbox.** The file adapter normally renames a consumed file
   into the archive folder, which is how it acknowledges. Point that inbox at
   a folder the plant's own MES is reading and that rename takes its orders

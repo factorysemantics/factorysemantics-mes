@@ -16,7 +16,7 @@ import structlog
 from asyncua import Server, ua
 
 from fsmes.config import Settings
-from fsmes.integrations.opc.tag_map import MachineMap, folder_for, load_tag_map
+from fsmes.integrations.opc.tag_map import DEFAULT_ORDER_TAG, MachineMap, folder_for, load_tag_map
 
 log = structlog.get_logger("opc.simulator")
 
@@ -91,7 +91,7 @@ async def run(settings: Settings, speed: float | None = None) -> None:
         good = await obj.add_variable(idx, "GoodCount", ua.Variant(0, ua.VariantType.Int64))
         scrap = await obj.add_variable(idx, "ScrapCount", ua.Variant(0, ua.VariantType.Int64))
         temp = await obj.add_variable(idx, spec.analog, 25.0)
-        order = await obj.add_variable(idx, spec.order_tag or "OrderCode", "")
+        order = await obj.add_variable(idx, spec.order_tag or DEFAULT_ORDER_TAG, "")
         await order.set_writable()
         sims.append(SimMachine(spec, state, good, scrap, temp, order))
 
