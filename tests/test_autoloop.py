@@ -160,8 +160,8 @@ def test_the_contract_exists_and_holds_the_load_bearing_rules():
     unbounded unattended agent."""
     contract = autoloop.REPO / ".claude" / "skills" / "night-shift" / "SKILL.md"
     text = contract.read_text(encoding="utf-8")
-    for rule in ("at most 3", "Never reboot", "src/fsmes/web/",
-                 "needs-guidance", "revert"):
+    for rule in ("at most 3", "Never reboot", "Nothing merges itself",
+                 "never merge", "needs-guidance"):
         assert rule in text, f"the night-shift contract lost the {rule!r} rule"
 
 
