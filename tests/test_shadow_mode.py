@@ -153,14 +153,20 @@ def test_a_scenario_writes_nothing_in_shadow_mode(shadow_on):
     assert "Shadow mode" in str(caught.value)
 
 
-def test_an_approved_recommendation_waits_instead_of_reaching_the_machine(session, scope, shadow_on):
-    from fsmes.domain import AdjustmentStatus, RecommendedAdjustment
+def test_a_yes_given_in_shadow_mode_is_never_written_and_is_asked_for_again(
+        session, scope, shadow_on, monkeypatch):
+    from sqlalchemy import select
+
+    from fsmes.domain import AdjustmentStatus, AuditLog, RecommendedAdjustment
+    from fsmes.services import adjustments
 
     rec = RecommendedAdjustment(code="ADJ-S1", equipment_code="MIX01", tag="TemperatureSP",
                                 drives="Temperature", proposed_value=60.0, minimum=40.0, maximum=80.0,
-                                rationale="cool it", proposed_by="t", status=AdjustmentStatus.APPROVED)
+                                rationale="cool it", proposed_by="t")
     session.add(rec)
     session.flush()
+    adjustments.approve(session, "ADJ-S1", actor="eng")
+    assert rec.approved_in_shadow is True
     sp = FakeNode(65.0)
     nodes = {("MIX01", "TemperatureSP"): sp}
     bounds = {"MIX01": {"TemperatureSP": {"min": 40.0, "max": 80.0}}}
@@ -171,6 +177,39 @@ def test_an_approved_recommendation_waits_instead_of_reaching_the_machine(sessio
     # Not failed: nothing was attempted, and an engineer's queue full of
     # failures that never happened is a lie about the plant.
     assert rec.status is AdjustmentStatus.APPROVED
+
+    # The plant switches shadow mode off and restarts. The yes from before
+    # is not carried over: it goes back to a person, and says why.
+    monkeypatch.setenv("MES_SHADOW", "false")
+    get_settings.cache_clear()
+    assert asyncio.run(opc_agent.write_approved_adjustments(nodes, bounds, scope)) == []
+    assert sp.writes == [], "a yes given in shadow mode was written once shadow mode was off"
+    session.refresh(rec)
+    assert rec.status is AdjustmentStatus.PROPOSED and rec.decided_by is None
+    [line] = session.scalars(select(AuditLog).where(AuditLog.action == "adjustment.reopened")).all()
+    assert "shadow mode was on" in line.after["why"]
+
+    adjustments.approve(session, "ADJ-S1", actor="eng")
+    assert asyncio.run(opc_agent.write_approved_adjustments(nodes, bounds, scope)) == ["ADJ-S1"]
+    assert sp.writes == [60.0]
+
+
+def test_a_yes_recorded_before_the_mes_knew_about_shadow_mode_is_asked_for_again(session, monkeypatch):
+    """Unknown is not a no: a row approved before the column existed
+    cannot say shadow mode was off, so it is not written either."""
+    from fsmes.domain import AdjustmentStatus, RecommendedAdjustment
+    from fsmes.services import adjustments
+
+    monkeypatch.setenv("MES_SHADOW", "false")
+    get_settings.cache_clear()
+    rec = RecommendedAdjustment(code="ADJ-S2", equipment_code="MIX01", tag="TemperatureSP",
+                                proposed_value=60.0, minimum=40.0, maximum=80.0, rationale="cool it",
+                                proposed_by="t", status=AdjustmentStatus.APPROVED)
+    session.add(rec)
+    session.flush()
+    assert adjustments.approved_writes(session) == []
+    assert rec.status is AdjustmentStatus.PROPOSED
+    get_settings.cache_clear()
 
 
 def test_the_order_code_is_not_written_down_to_the_machines(shadow_on):
@@ -419,7 +458,7 @@ def test_every_entry_in_the_register_is_a_distinct_place_with_a_verdict_and_a_re
 #: proves it. A closed path with no proof is a claim, not a guarantee.
 PROVED_BY = {
     "opc.node_write": "test_no_setpoint_reaches_the_plant_in_shadow_mode",
-    "opc.adjustment_write": "test_an_approved_recommendation_waits_instead_of_reaching_the_machine",
+    "opc.adjustment_write": "test_a_yes_given_in_shadow_mode_is_never_written_and_is_asked_for_again",
     "opc.order_code": "test_the_order_code_is_not_written_down_to_the_machines",
     "opc.scenario_play": "test_a_scenario_writes_nothing_in_shadow_mode",
     "erp.adapter": "test_no_live_erp_adapter_can_be_built_in_shadow_mode",

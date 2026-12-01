@@ -121,8 +121,10 @@ async def verify(settings: Settings, *, seconds: int = 10) -> int:
         print(f"Connected to {settings.opc_endpoint}")
         print(f"Tag map: {settings.tag_map_file} — {len(machines)} machines, {len(node_info)} tags")
         if order_nodes:
-            print(f"NOTE: {', '.join(sorted(order_nodes))} are writable (order_tag set). "
-                  f"For a plant you only observe, the tag map should say order_tag: null.")
+            print(f"NOTE: {', '.join(sorted(order_nodes))} get the order code written (order_tag set). "
+                  f"For a plant you only observe, leave order_tag out of the tag map.")
+        else:
+            print("Order codes: none written. A machine gets one only if its tag map names an order_tag.")
         print(f"Reading everything twice, {seconds}s apart...\n")
 
         first = await _read_all(by_machine)

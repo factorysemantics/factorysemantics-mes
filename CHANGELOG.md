@@ -61,6 +61,16 @@ goes under Honesty with a migration line, so plant people can find it.
   `equipment.json` may now carry `cost_center`; `fsmes pack apply` sets it and
   `fsmes pack check` refuses one that is not a code of 1 to 40 characters.
 
+### Changed
+
+- **Shadow mode hardening.** Order-code write-back is now opt-in: a machine
+  gets its order code written only if its tag map names an `order_tag`
+  (the demo twin's `config/tag_map.json` now does). And a setpoint change
+  is written only if it was approved with shadow mode off; one approved
+  in shadow mode goes back to proposed, with an audit line, once shadow
+  mode is off. One new column, `recommended_adjustments.approved_in_shadow`
+  (`fsmes init-db` upgrades it).
+
 ### Fixed
 
 - **The assistant's "Do it" works again on a fresh install.** On SQLite,

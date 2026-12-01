@@ -13,6 +13,11 @@ Three guards, each checked on its own so no single mistake reaches a PLC:
 After the write the agent reads the driven process value back and the
 system records whether it followed. A recommendation that was written and
 did not move the process is a finding, not a success.
+
+A yes given while shadow mode is on is recorded as such and is never
+written: shadow mode is a promise that what the MES decides while it only
+watches does not reach a machine later. Once shadow mode is off, such a
+row goes back to proposed, with an audit line, and a person decides again.
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from fsmes import shadow
 from fsmes.db import utcnow
 from fsmes.domain import AdjustmentStatus, RecommendedAdjustment
 from fsmes.services import Conflict, Invalid, NotFound, audit, line_clock, masterdata, tags
@@ -101,8 +107,10 @@ def approve(session: Session, code: str, note: str | None = None, actor: str = "
     _check_bounds(rec.proposed_value, rec.minimum, rec.maximum, "at approval")
     rec.status = AdjustmentStatus.APPROVED
     rec.decided_by, rec.decided_at, rec.decision_note = actor, utcnow(), note
+    rec.approved_in_shadow = shadow.enabled()
     audit.record(session, actor=actor, action="adjustment.approved", entity_type="equipment",
-                 entity_id=rec.equipment_code, after={"code": code, "tag": rec.tag, "value": rec.proposed_value})
+                 entity_id=rec.equipment_code, after={"code": code, "tag": rec.tag, "value": rec.proposed_value,
+                                                      "shadow": rec.approved_in_shadow})
     return rec
 
 
@@ -119,10 +127,39 @@ def reject(session: Session, code: str, note: str | None = None, actor: str = "s
 
 # ------------------------------------------------------------ the agent side
 
-def approved_writes(session: Session) -> list[dict]:
-    """What the OPC agent should write now, detached from the session."""
+def reopen_shadow_approvals(session: Session, actor: str = "system") -> list[str]:
+    """Send every yes not given with shadow mode off back to proposed.
+
+    Does nothing while shadow mode is on: there the rows simply wait, and
+    nothing is written either way. Returns the codes reopened.
+    """
+    if shadow.enabled():
+        return []
     rows = session.scalars(select(RecommendedAdjustment).where(
-        RecommendedAdjustment.status == AdjustmentStatus.APPROVED).order_by(RecommendedAdjustment.id))
+        RecommendedAdjustment.status == AdjustmentStatus.APPROVED,
+        RecommendedAdjustment.approved_in_shadow.is_not(False)).order_by(RecommendedAdjustment.id)).all()
+    for rec in rows:
+        why = ("approved while shadow mode was on; a person approves it again before it is written"
+               if rec.approved_in_shadow else
+               "approved before the MES recorded whether shadow mode was on; "
+               "a person approves it again before it is written")
+        rec.status = AdjustmentStatus.PROPOSED
+        rec.decided_by = rec.decided_at = rec.approved_in_shadow = None
+        audit.record(session, actor=actor, action="adjustment.reopened", entity_type="equipment",
+                     entity_id=rec.equipment_code, after={"code": rec.code, "tag": rec.tag, "why": why})
+    return [rec.code for rec in rows]
+
+
+def approved_writes(session: Session) -> list[dict]:
+    """What the OPC agent should write now, detached from the session.
+
+    Only a yes given with shadow mode off. The filter is the guard; the
+    reopening beside it is what lets a person see and decide again.
+    """
+    reopen_shadow_approvals(session)
+    rows = session.scalars(select(RecommendedAdjustment).where(
+        RecommendedAdjustment.status == AdjustmentStatus.APPROVED,
+        RecommendedAdjustment.approved_in_shadow.is_(False)).order_by(RecommendedAdjustment.id))
     return [{"code": r.code, "equipment": r.equipment_code, "tag": r.tag, "value": r.proposed_value,
              "drives": r.drives, "minimum": r.minimum, "maximum": r.maximum,
              "verify_after_seconds": r.verify_after_seconds} for r in rows]

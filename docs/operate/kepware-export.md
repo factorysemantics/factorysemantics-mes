@@ -102,7 +102,8 @@ work.
   not guess them.
 - **The unmapped tags.** Move any you want into `nodes` and `extra_tags` by
   hand, or leave them out on purpose.
-- **Everything is read-only.** `order_tag` is null on every machine. The MES
+- **Everything is read-only.** `order_tag` is null on every machine (left
+  out means the same: an order code is written only where a map names one). The MES
   observes the line and writes nothing to it.
 
 ## 5. Prove it against the live server
