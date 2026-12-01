@@ -20,10 +20,17 @@ goes under Honesty with a migration line, so plant people can find it.
   live ERP, a broker) now ends `fsmes` with that one sentence and exit code
   2, as other refused settings do.
 - **The container image installs from `uv.lock` and runs as uid 10001.**
-  A host directory bound into it must be writable by that uid. A
-  `docker-compose.redundant.yml` `plant` volume made by an earlier image is
-  owned by root: `docker compose -f docker/docker-compose.redundant.yml down -v`
-  once.
+  A volume or host directory an earlier image wrote is owned by root, and
+  the new image cannot write to it (SQLite says "readonly database"). Hand
+  it to uid 10001 once, before starting the new image; the data stays:
+
+      docker run --rm --user root -v <volume>:/data ghcr.io/factorysemantics/fsmes:<version> chown -R 10001:10001 /data
+
+  For the two-node demo's `plant` volume:
+  `docker compose -f docker/docker-compose.redundant.yml run --rm --no-deps --user root prepare chown -R 10001:10001 /plant`.
+  A host directory: `sudo chown -R 10001:10001 <dir>`. Do not use
+  `docker compose down -v` for this: it deletes the volumes and everything
+  in them, the database included, and is only for a throwaway demo.
 - **Each release carries its pinned versions** as
   `factorysemantics-mes-<version>-constraints.txt` for pip and pipx; the
   deploy page says how.

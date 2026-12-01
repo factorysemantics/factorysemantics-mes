@@ -105,7 +105,15 @@ care about; `latest` moves with each release.
 
 The image installs from `uv.lock` and runs as an ordinary user, uid 10001,
 not root. A host directory you bind into it (a SQLite file, logs, an ERP
-exchange folder) has to be writable by that uid: `chown -R 10001:10001 <dir>`.
+exchange folder) has to be writable by that uid: `sudo chown -R 10001:10001 <dir>`.
+A named volume an earlier image wrote is owned by root; hand it over once,
+before the new image starts, and its data stays:
+
+    docker run --rm --user root -v <volume>:/data ghcr.io/factorysemantics/fsmes:<version> chown -R 10001:10001 /data
+
+!!! warning "`docker compose down -v` deletes data"
+    It removes the volumes and everything in them, the plant's database
+    included. Use it only on a throwaway demo, never to fix ownership.
 
 ## systemd: test and promoted environments on one host
 
