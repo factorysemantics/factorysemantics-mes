@@ -4566,6 +4566,10 @@ fsmes<span class="w"> </span>demo<span class="w"> </span>bottling
 </div>
 </div>
 </div>
+<p>To install the exact versions a release was tested with, each GitHub release
+carries <code>factorysemantics-mes-&lt;version&gt;-constraints.txt</code>; hand it to pip:</p>
+<div class="highlight"><pre><span></span><code>pipx install factorysemantics-mes==&lt;version&gt; --pip-args="-c https://github.com/factorysemantics/factorysemantics-mes/releases/download/v&lt;version&gt;/factorysemantics-mes-&lt;version&gt;-constraints.txt"
+</code></pre></div>
 <div class="admonition note">
 <p class="admonition-title">Not on PyPI yet</p>
 <p>The release on PyPI today, 0.2.0, carries no plant packs, so
@@ -4645,6 +4649,18 @@ the same approval that publishes the package to PyPI, in the same run — so a
 tag in the registry means that version was released, not that a build of it
 happened to succeed. Pin the version tag rather than <code>latest</code> on anything you
 care about; <code>latest</code> moves with each release.</p>
+<p>The image installs from <code>uv.lock</code> and runs as an ordinary user, uid 10001,
+not root. A host directory you bind into it (a SQLite file, logs, an ERP
+exchange folder) has to be writable by that uid: <code>sudo chown -R 10001:10001 &lt;dir&gt;</code>.
+A named volume an earlier image wrote is owned by root; hand it over once,
+before the new image starts, and its data stays:</p>
+<div class="highlight"><pre><span></span><code>docker run --rm --user root -v &lt;volume&gt;:/data ghcr.io/factorysemantics/fsmes:&lt;version&gt; chown -R 10001:10001 /data
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title"><code>docker compose down -v</code> deletes data</p>
+<p>It removes the volumes and everything in them, the plant's database
+included. Use it only on a throwaway demo, never to fix ownership.</p>
+</div>
 <h2 id="systemd-test-and-promoted-environments-on-one-host">systemd: test and promoted environments on one host<a class="headerlink" href="#systemd-test-and-promoted-environments-on-one-host" title="Permanent link">&para;</a></h2>
 <p>Two environments run from the same code on the same host; the only
 difference is a registry file outside the checkout. The unit files and a
