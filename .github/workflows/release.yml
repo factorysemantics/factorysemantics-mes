@@ -120,6 +120,31 @@ jobs:
           name: dist
           path: dist/
 
+      # The versions this release was tested with, for a pip or pipx install.
+      # pipx cannot read `uv.lock`, so each release carries the same pins as a
+      # constraints file (`docs/operate/install.md` says how to use it), made
+      # from the lock by the uv CI checks the lock with. Without the dev and
+      # docs extras: those are for working on the MES, not running it. Then
+      # pip resolves the wheel against it, so a file that cannot be installed
+      # against is red here rather than on a plant PC. Deliberately NOT in
+      # dist/, which `pypi` publishes whole.
+      - name: The pinned versions, as a constraints file
+        run: |
+          set -euo pipefail
+          python -m pip install uv==0.12.7
+          v="${{ steps.v.outputs.version }}"
+          mkdir -p pins
+          uv export --frozen --no-dev --all-extras --no-extra dev --no-extra docs \
+            --no-hashes --no-emit-project --format requirements-txt \
+            -o "pins/factorysemantics-mes-$v-constraints.txt"
+          echo "$(grep -c '==' "pins/factorysemantics-mes-$v-constraints.txt") pinned versions"
+          python -m pip install --dry-run --ignore-installed --quiet \
+            -c "pins/factorysemantics-mes-$v-constraints.txt" "$(ls dist/*.whl)[postgres]"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pins
+          path: pins/
+
       # The skills that ship beside the wheel: folders somebody else's agent
       # takes in. Built from the list in `fsmes.skills`, not globbed, and the
       # contents printed into the log — a release that attaches a zip nobody has
@@ -300,6 +325,10 @@ jobs:
         with:
           name: skills
           path: skills-dist/
+      - uses: actions/download-artifact@v8
+        with:
+          name: pins
+          path: pins/
       - name: The release body
         run: .github/scripts/release_notes.sh "${GITHUB_REF_NAME#v}" > notes.md
       - uses: softprops/action-gh-release@v3
@@ -308,3 +337,4 @@ jobs:
           files: |
             dist/*
             skills-dist/*
+            pins/*

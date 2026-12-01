@@ -10,6 +10,24 @@ goes under Honesty with a migration line, so plant people can find it.
 
 ## [Unreleased]
 
+### Changed
+
+- **Startup hardening.** With `MES_SHADOW` on, `fsmes run-api` will not
+  start while a built-in account password or the session key is still on its
+  lab default; it names the settings to change in one sentence, never their
+  values. Without shadow mode the warning in the log stays as it was, and now
+  also reports an unset `MES_SECRET_KEY`. A setting shadow mode refuses (a
+  live ERP, a broker) now ends `fsmes` with that one sentence and exit code
+  2, as other refused settings do.
+- **The container image installs from `uv.lock` and runs as uid 10001.**
+  A host directory bound into it must be writable by that uid. A
+  `docker-compose.redundant.yml` `plant` volume made by an earlier image is
+  owned by root: `docker compose -f docker/docker-compose.redundant.yml down -v`
+  once.
+- **Each release carries its pinned versions** as
+  `factorysemantics-mes-<version>-constraints.txt` for pip and pipx; the
+  deploy page says how.
+
 ### Added
 
 - **A maintenance request says who pays for it.** On Maintenance > Work each
