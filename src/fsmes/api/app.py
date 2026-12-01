@@ -35,18 +35,15 @@ WEB_DIR = Path(__file__).parent.parent / "web"
 CODE_TYPES = {"text/html", "text/css", "application/javascript", "text/javascript"}
 
 
-@asynccontextmanager
-def _warn_about_well_known_passwords() -> None:
-    """Say it once, loudly, when an installation still runs on lab defaults.
+def _well_known_credentials_kept() -> list[str]:
+    """The settings still on a lab default, each named with its default.
 
-    The defaults exist so a laptop demo needs no setup. A plant that keeps
-    them has an admin account anyone can guess, and the log is the one place
-    every deployment looks. The check reads settings and the environment only;
-    it never touches the database.
+    The defaults exist so a laptop demo needs no setup. The check reads
+    settings and the environment only; it never touches the database.
     """
-    import logging
     import os
 
+    from fsmes import identity
     from fsmes.config import get_settings
     from fsmes.plant import (
         LAB_ONLY_AGENT_PASSWORD,
@@ -66,14 +63,43 @@ def _warn_about_well_known_passwords() -> None:
         kept.append("FSMES_ANALYST_PASSWORD (lab default)")
     if os.environ.get("FSMES_WALK_PASSWORD", LAB_ONLY_WALK_PASSWORD) == LAB_ONLY_WALK_PASSWORD:
         kept.append("FSMES_WALK_PASSWORD (lab default)")
-    if not settings.secret_key:
+    # `get_settings` invents a key for a process that was given none, so the
+    # setting is never empty by the time it is read here; it says so instead.
+    if settings.secret_key_invented:
         kept.append("MES_SECRET_KEY (empty: tokens do not survive a restart)")
-    if kept:
-        logging.getLogger("fsmes.security").warning(
-            "well-known credentials in use: %s. Fine for a laptop demo; set them before this "
-            "instance serves a plant or is reachable from anywhere else.",
-            "; ".join(kept),
+    elif settings.secret_key.endswith(identity.LAB_KEY_SUFFIX):
+        kept.append("MES_SECRET_KEY (lab default)")
+    return kept
+
+
+def _check_well_known_credentials() -> None:
+    """Refuse lab defaults in shadow mode; say it once, loudly, otherwise.
+
+    Shadow mode is how this MES is put beside a real plant, so a lab default
+    there is an account anyone can guess on a plant's network: start-up
+    stops with one sentence naming the settings to change, and never the
+    values. Without shadow mode the laptop demo and the lab must still start,
+    so the log gets the warning, the one place every deployment looks.
+    """
+    import logging
+
+    from fsmes import shadow
+
+    kept = _well_known_credentials_kept()
+    if not kept:
+        return
+    if shadow.enabled():
+        names = ", ".join(item.split(" ", 1)[0] for item in kept)
+        raise shadow.ShadowMisconfigured(
+            f"{shadow.SETTING} is on, so this MES is meant to sit beside a real plant, and these "
+            f"settings are still on lab defaults anyone can look up: {names}. Set each to a "
+            "value of your own and start again."
         )
+    logging.getLogger("fsmes.security").warning(
+        "well-known credentials in use: %s. Fine for a laptop demo; set them before this "
+        "instance serves a plant or is reachable from anywhere else.",
+        "; ".join(kept),
+    )
 
 
 def _record_shadow_mode() -> None:
@@ -115,6 +141,7 @@ def _record_shadow_mode() -> None:
         log.warning("could not record shadow mode in the audit trail", error=str(exc))
 
 
+@asynccontextmanager
 async def _lifespan(app: FastAPI):
     """Built-in roles must exist before the first request gates on them.
 
@@ -131,7 +158,6 @@ async def _lifespan(app: FastAPI):
     except Exception:  # an unmigrated database must not stop the app from
         pass           # starting and explaining itself
 
-    _warn_about_well_known_passwords()
     _record_shadow_mode()
 
     # Retention runs in the API process because it is the one long-lived
@@ -174,6 +200,9 @@ async def _lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    # Before anything is built, so `fsmes run-api` refuses with one sentence
+    # rather than as a traceback inside the server's start-up.
+    _check_well_known_credentials()
     app = FastAPI(
         lifespan=_lifespan,
         title="FactorySemantics MES",
