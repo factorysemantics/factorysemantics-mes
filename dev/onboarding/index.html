@@ -4480,7 +4480,7 @@ happens to it at a real plant:</p>
 <p>At a real plant the MES starts as a <em>shadow MES</em>. It subscribes to tags and computes what it
 sees — states, downtime, OEE, trends. It writes <strong>nothing</strong> to Kepware or any
 PLC: every machine in a worksheet-generated tag map is marked read-only
-(<code>order_tag: null</code>), so there is no code path that writes. That single fact is
+(no <code>order_tag</code>), so there is no code path that writes. That single fact is
 what makes the IT and Engineering conversations easy, and it is the honest
 answer to "what happens if it misbehaves?" — nothing, on the plant side.</p>
 <h2 id="the-two-conversations">The two conversations<a class="headerlink" href="#the-two-conversations" title="Permanent link">&para;</a></h2>
