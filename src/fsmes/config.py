@@ -9,7 +9,7 @@ from functools import lru_cache
 from importlib import resources
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import PrivateAttr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from fsmes import modules as module_registry
@@ -142,6 +142,9 @@ class Settings(BaseSettings):
     # but a real deployment must set it (otherwise a restart logs everyone out,
     # and scaled-out API instances won't accept each other's tokens).
     secret_key: str = ""
+    # True when nothing set the key and `get_settings` invented one, so the
+    # start-up check can still say that nothing set it.
+    _secret_key_invented: bool = PrivateAttr(default=False)
     token_ttl_seconds: int = 12 * 3600  # one shift
     # Seed/bootstrap credentials for the built-in accounts.
     admin_password: str = "admin"
@@ -907,6 +910,11 @@ class Settings(BaseSettings):
             self.plant_name = identity.LAPTOP_PLANT_NAME
         return self
 
+    @property
+    def secret_key_invented(self) -> bool:
+        """Nothing set MES_SECRET_KEY; this process made one up at start-up."""
+        return self._secret_key_invented
+
     @model_validator(mode="after")
     def _shadow_mode_holds(self) -> "Settings":
         """Refuse to start on a configuration shadow mode cannot honour.
@@ -1008,6 +1016,7 @@ def get_settings() -> Settings:
         raise wrong(plain) from None
     if not settings.secret_key:
         settings.secret_key = secrets.token_urlsafe(32)
+        settings._secret_key_invented = True
     for field in ("tag_map_file", "line_layout_file", "inbound_mapping_file", "inbound_sql_file"):
         if field not in settings.model_fields_set:
             setattr(settings, field, packaged_default(getattr(settings, field)))

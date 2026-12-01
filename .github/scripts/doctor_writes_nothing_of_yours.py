@@ -43,6 +43,7 @@ import argparse
 import getpass
 import json
 import os
+import secrets
 import signal
 import socket
 import subprocess
@@ -217,6 +218,12 @@ def main() -> int:
     say(f"== a clean machine: {work} ==")
     environment = {**os.environ, "FSMES_HOME": str(home), "MES_SHADOW": "true"}
     environment.pop("ANTHROPIC_API_KEY", None)
+    # A plant in shadow mode refuses to start on lab passwords or the lab
+    # signing key, so this one is given its own, as a real shadow plant must
+    # be. Made up per run: none of them may appear in the report either.
+    environment.update({name: secrets.token_urlsafe(16) for name in (
+        "MES_ADMIN_PASSWORD", "MES_OPERATOR_PASSWORD", "MES_SECRET_KEY",
+        "FSMES_AGENT_PASSWORD", "FSMES_ANALYST_PASSWORD", "FSMES_WALK_PASSWORD")})
 
     venv = install(wheel, work)
     fsmes = str(venv_bin(venv, "fsmes"))

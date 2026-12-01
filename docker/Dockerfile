@@ -2,8 +2,13 @@
 # The compose file picks the role via the container command.
 FROM python:3.13-slim
 
+# uv installs from `uv.lock`, so the image carries the versions CI tested and
+# not whatever the index serves on build day. The same uv as CI's lock check
+# (`ci.yml`, `uv lock --check`), pinned by digest as well as by tag.
+COPY --from=ghcr.io/astral-sh/uv:0.12.7@sha256:95f2aa1fe59274951cfe9b0cbc7972e879ff1004bc8945d130a32eb0dbd85945 /uv /usr/local/bin/uv
+
 WORKDIR /app
-COPY pyproject.toml README.md LICENSE NOTICE ./
+COPY pyproject.toml uv.lock README.md LICENSE NOTICE ./
 COPY src ./src
 COPY config ./config
 
@@ -68,7 +73,27 @@ COPY labs/cutlery/models ./labs/cutlery/models
 COPY skills/assistant ./skills/assistant
 COPY skills/plant-from-your-mes ./skills/plant-from-your-mes
 
-RUN pip install --no-cache-dir ".[postgres]"
+# From the lock, and refused if the lock no longer describes pyproject.toml
+# (`--frozen` reads it without re-resolving; CI's `uv lock --check` keeps the
+# two in step). `--no-editable` installs the package itself as a wheel into the
+# environment, as `pip install .` did, so nothing at run time reads `src/`.
+# Without the dev, docs and assistant extras: an image is a plant's MES.
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+RUN uv sync --frozen --no-dev --no-editable --no-cache --extra postgres
+ENV PATH="/app/.venv/bin:$PATH"
+
+# An ordinary user, not root. The code and the environment stay root-owned
+# and read-only to it; what it may write is the working directory itself
+# (the SQLite file, `logs/`, the ERP exchange folders a plant points at it)
+# and `/plant`, where `docker-compose.redundant.yml` mounts its volume - made
+# here and owned by this user so a fresh named volume starts owned by it too.
+# A fixed uid, so a host directory bound in can be given to it by number.
+RUN groupadd --system --gid 10001 fsmes \
+ && useradd --system --uid 10001 --gid fsmes --home-dir /home/fsmes --create-home \
+            --shell /usr/sbin/nologin fsmes \
+ && mkdir -p /plant /app/logs \
+ && chown fsmes:fsmes /app /app/logs /plant
+USER 10001:10001
 
 EXPOSE 8000
 CMD ["fsmes", "run-api", "--host", "0.0.0.0"]
