@@ -52,6 +52,10 @@ class RecommendedAdjustment(Base):
     decided_by: Mapped[str | None] = mapped_column(String(40))
     decided_at: Mapped[datetime | None]
     decision_note: Mapped[str | None] = mapped_column(Text)
+    # Whether shadow mode was on when the person said yes. True or None (a
+    # row approved before this was recorded) is never written: such a
+    # yes goes back to proposed once shadow mode is off.
+    approved_in_shadow: Mapped[bool | None]
 
     written_at: Mapped[datetime | None]
     written_value: Mapped[float | None]
