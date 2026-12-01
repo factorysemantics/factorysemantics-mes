@@ -5202,11 +5202,12 @@ def run() -> None:
     import sys
 
     from fsmes.identity import Misconfigured
+    from fsmes.shadow import ShadowMisconfigured
 
     _words_that_survive_a_windows_console()
     try:
         app()
-    except Misconfigured as exc:
+    except (Misconfigured, ShadowMisconfigured) as exc:
         # sys.exit rather than typer.Exit: nothing is inside Typer's command
         # runner here to turn that into an exit code, so it would print a
         # second traceback under the sentence.

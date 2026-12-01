@@ -81,7 +81,7 @@ Known model upgrades over MES-TWIN (deliberate, scheduled in the roadmap): routi
 ## Machine connectivity (`connect`)
 
 - **Driver plugin API**: a driver turns a transport (OPC UA, Modbus, Sparkplug/MQTT, replay CSV) into the canonical tag set (`State`, `GoodCount`, `ScrapCount`, analogs) per the tag map. OPC UA (asyncua) ports first; pymodbus and aiomqtt+pysparkplug follow. Odd protocols (Fanuc, legacy) route through Kepware — a strength, not a shortcut.
-- **The tag map is the contract** (ported): per-machine node addressing (template or per-tag), state mapping that *raises* on unmapped values, `order_tag: null` = read-only machine, analog naming. Pointing at a different machine layer is a config change — proven three times in MES-TWIN (replay, KepSim, live Kepware).
+- **The tag map is the contract** (ported): per-machine node addressing (template or per-tag), state mapping that *raises* on unmapped values, `order_tag` absent or null = read-only machine (order-code write-back is opt-in), analog naming. Pointing at a different machine layer is a config change — proven three times in MES-TWIN (replay, KepSim, live Kepware).
 - **Counter discipline** (ported exactly, with its tests): book only positive deltas; a counter falling to near zero is a PLC reset — re-baseline, book nothing; stale/duplicate notifications ignored. *Never invent production.*
 - **Commissioning toolchain** (ported): Engineering fills a one-row-per-machine CSV worksheet → `make-tag-map` → `opc-verify` proves live, through the agent's own resolver, exactly what will be subscribed. Blank cells stay unknown — a guessed cycle time silently turns OEE performance into fiction.
 

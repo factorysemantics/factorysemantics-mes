@@ -103,6 +103,8 @@ def copies_into_the_image() -> dict[str, str]:
             continue
         if word != "COPY":
             continue
+        if any(a.startswith("--from=") for a in args):
+            continue  # from another image (the uv binary), not from this checkout
         args = [a for a in args if not a.startswith("--")]
         *sources, destination = args
         into_a_directory = destination.endswith("/") or len(sources) > 1

@@ -480,6 +480,15 @@ jobs:
       - name: The image states its version
         run: docker run --rm fsmes:pr fsmes --version
 
+      - name: The image runs as an ordinary user
+        # `docker/Dockerfile` ends on a `USER` that is not root; this asks the
+        # running container, which is what a plant's security review asks.
+        run: |
+          set -euo pipefail
+          uid=$(docker run --rm fsmes:pr id -u)
+          echo "the image runs as uid $uid"
+          [ "$uid" != "0" ] || { echo "::error::the image runs as root"; exit 1; }
+
       - name: The image carries both plant packs
         # `fsmes demo --help` names the packs the installation carries, read out
         # of `fsmes/data/packs` and never typed into the CLI - so this asserts

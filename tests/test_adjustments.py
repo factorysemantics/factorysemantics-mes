@@ -106,7 +106,8 @@ def test_guard_three_the_agent_refuses_out_of_bounds_and_writes_the_rest(session
     # The agent's own copy of the manifest is the last word: a narrower one refuses.
     rec2 = RecommendedAdjustment(code="ADJ-X", equipment_code="MIX01", tag="TemperatureSP", drives="Temperature",
                                  proposed_value=78.0, minimum=40.0, maximum=80.0, rationale="hot",
-                                 proposed_by="t", status=AdjustmentStatus.APPROVED)
+                                 proposed_by="t", status=AdjustmentStatus.APPROVED,
+                                 approved_in_shadow=False)
     session.add(rec2)
     session.flush()
     narrow = {"MIX01": {"TemperatureSP": {"min": 40.0, "max": 70.0}}}

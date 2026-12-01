@@ -141,6 +141,39 @@ goes under Honesty with a migration line, so plant people can find it.
 
 ### Changed
 
+- **Shadow mode hardening.** Order-code write-back is now opt-in: a machine
+  gets its order code written only if its tag map names an `order_tag`
+  (the demo twin's `config/tag_map.json` now does). And a setpoint change
+  is written only if it was approved with shadow mode off; one approved
+  in shadow mode goes back to proposed, with an audit line, once shadow
+  mode is off. One new column, `recommended_adjustments.approved_in_shadow`
+  (`fsmes init-db` upgrades it; migration `c8d3f1a6e902`). (#356)
+
+- **Startup hardening.** With `MES_SHADOW` on, `fsmes run-api` will not
+  start while a built-in account password or the session key is still on its
+  lab default; it names the settings to change in one sentence, never their
+  values. Without shadow mode the warning in the log stays as it was, and now
+  also reports an unset `MES_SECRET_KEY`. A setting shadow mode refuses (a
+  live ERP, a broker) now ends `fsmes` with that one sentence and exit code
+  2, as other refused settings do. (#357)
+
+- **The container image installs from `uv.lock` and runs as uid 10001.**
+  A volume or host directory an earlier image wrote is owned by root, and
+  the new image cannot write to it (SQLite says "readonly database"). Hand
+  it to uid 10001 once, before starting the new image; the data stays:
+
+      docker run --rm --user root -v <volume>:/data ghcr.io/factorysemantics/fsmes:<version> chown -R 10001:10001 /data
+
+  For the two-node demo's `plant` volume:
+  `docker compose -f docker/docker-compose.redundant.yml run --rm --no-deps --user root prepare chown -R 10001:10001 /plant`.
+  A host directory: `sudo chown -R 10001:10001 <dir>`. Do not use
+  `docker compose down -v` for this: it deletes the volumes and everything
+  in them, the database included, and is only for a throwaway demo. (#357)
+
+- **Each release carries its pinned versions** as
+  `factorysemantics-mes-<version>-constraints.txt` for pip and pipx; the
+  deploy page says how. (#357)
+
 - **Each Export button says which list it downloads**: *Export checks
   (xlsx)*, *Export non-conformances (xlsx)*, *Export orders (xlsx)* and so
   on, on every page. Quality's date boxes read *Raised from/to* and *Taken

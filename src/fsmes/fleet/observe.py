@@ -31,8 +31,11 @@ from dataclasses import dataclass
 def _timeout() -> float:
     """How long this console waits for one plant to answer.
 
-    `[system] fleet_health_probe_timeout`, read once as this module is
-    imported. Not one of the live settings, and deliberately: it is the
+    `[system] fleet_health_probe_timeout`, read when a plant is first asked
+    rather than when this module is imported: `fsmes` imports it on every
+    command, and a setting the product refuses to start on must reach
+    `cli.run` as one sentence, not escape as a traceback from an import.
+    Not one of the live settings, and deliberately: it is the
     *console's* number about every plant it watches, not any one plant's about
     itself, and the console has no plant database to read a row from. A fleet
     on a poorer link writes it in the pack it builds its plants from and the
@@ -45,8 +48,7 @@ def _timeout() -> float:
 
 #: Long enough for a plant that is busy, short enough that a console polling
 #: a dozen of them does not hang on the one that is off. 3.0 by default, which
-#: is what was written here.
-TIMEOUT = _timeout()
+#: is what was written here. `None` in a signature below means this.
 
 
 @dataclass(frozen=True)
@@ -118,7 +120,7 @@ def base(host: str, port: int | str) -> str:
     return f"http://{host or '127.0.0.1'}:{port}"
 
 
-def ask(where: str, path: str, *, timeout: float = TIMEOUT) -> Answer:
+def ask(where: str, path: str, *, timeout: float | None = None) -> Answer:
     """Ask one plant one question. Never raises; silence is an answer.
 
     `where` is the base (`http://host:port`), `path` the endpoint. A plant
@@ -128,6 +130,8 @@ def ask(where: str, path: str, *, timeout: float = TIMEOUT) -> Answer:
     different facts about a fleet and a console that merged them would be
     inventing one.
     """
+    if timeout is None:
+        timeout = _timeout()
     url = f"{where.rstrip('/')}{path}"
     try:
         with urllib.request.urlopen(url, timeout=timeout) as response:
@@ -148,12 +152,12 @@ def ask(where: str, path: str, *, timeout: float = TIMEOUT) -> Answer:
     return Answer(url, True, body=body, status=status)
 
 
-def health(where: str, *, timeout: float = TIMEOUT) -> Answer:
+def health(where: str, *, timeout: float | None = None) -> Answer:
     """Who this plant says it is, and whether it may act on itself."""
     return ask(where, "/health", timeout=timeout)
 
 
-def pack(where: str, *, timeout: float = TIMEOUT) -> Answer:
+def pack(where: str, *, timeout: float | None = None) -> Answer:
     """Which pack this plant runs, and whether it has drifted from it."""
     return ask(where, "/pack", timeout=timeout)
 
@@ -162,7 +166,7 @@ def pack(where: str, *, timeout: float = TIMEOUT) -> Answer:
 _BOOK_STATUSES = ("planned", "released", "running")
 
 
-def book(where: str, *, timeout: float = TIMEOUT) -> dict | None:
+def book(where: str, *, timeout: float | None = None) -> dict | None:
     """How many orders this plant still has to run, or None if it did not say.
 
     Read off `/metrics`, which already carries `mes_work_orders` per status
@@ -178,6 +182,8 @@ def book(where: str, *, timeout: float = TIMEOUT) -> dict | None:
     plant running one order seventy times over because nothing released a
     second - is exactly the kind a merged answer would hide again.
     """
+    if timeout is None:
+        timeout = _timeout()
     url = f"{where.rstrip('/')}/metrics"
     try:
         with urllib.request.urlopen(url, timeout=timeout) as response:
