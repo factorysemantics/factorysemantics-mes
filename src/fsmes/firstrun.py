@@ -25,6 +25,7 @@ came from.
 
 from __future__ import annotations
 
+import sys
 import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,6 +44,14 @@ class Look:
     answering: bool
     url: str
     processes: tuple[plants.Recorded, ...] = ()
+    #: Why it is not owned, in the gate's own sentence, when it is not.
+    why: str = ""
+    #: Set only when this folder's record names another machine or another
+    #: account than this one: (recorded host, recorded user, this host, this
+    #: user), compared exactly as the gate compares them.
+    made_elsewhere: tuple[str, str, str, str] | None = None
+    #: The home this plant's folder is in, for the way out of that.
+    home: Path | None = None
 
     @property
     def alive(self) -> tuple[plants.Recorded, ...]:
@@ -62,6 +71,29 @@ class Look:
         """
         return self.owned and self.local and not self.answering and bool(self.alive)
 
+    @property
+    def held_elsewhere(self) -> bool:
+        """Alive, and refused by the gate: nothing here will stop it. Whether
+        it answers is not known - the gate refuses before it asks.
+
+        The state of a PC on 2026-12-02 after an upgrade: the gate would not
+        own the plant, so `fsmes demo <plant> stop` - which passes `--force`,
+        and `--force` never gets past ownership - printed the refusal and did
+        nothing, while status listed processes still alive.
+        """
+        return not self.owned and bool(self.alive)
+
+    @property
+    def from_another_pc(self) -> bool:
+        """The record names another machine: the folder was copied or synced.
+
+        The state of the PC on 2026-12-02. The ownership record in its home
+        named a host and a user that were both not that PC's, because the
+        folder had been made on another PC and come over with its files. The
+        gate refused, correctly; what was missing was the sentence saying so.
+        """
+        return self.made_elsewhere is not None and self.made_elsewhere[0] != self.made_elsewhere[2]
+
 
 def look(name: str, *, data_dir: Path, logs: Path | None = None, ask=None) -> Look:
     """Read one plant: the ownership record, one question to it, its processes.
@@ -75,6 +107,13 @@ def look(name: str, *, data_dir: Path, logs: Path | None = None, ask=None) -> Lo
     entry = seen.entry
     if entry is None:
         return Look(name=name, owned=False, local=False, answering=False, url="")
+    elsewhere = None
+    # Said only when the record names both: a name it never recorded is not
+    # known to be another machine's, and is left to the gate's own sentence.
+    if entry.control == owned.LOCAL and entry.created_on_host and entry.created_by_user:
+        host, user = owned.here()
+        if (entry.created_on_host, entry.created_by_user) != (host, user):
+            elsewhere = (entry.created_on_host, entry.created_by_user, host, user)
     return Look(
         name=name,
         owned=seen.owned,
@@ -82,6 +121,9 @@ def look(name: str, *, data_dir: Path, logs: Path | None = None, ask=None) -> Lo
         answering=seen.answering,
         url=entry.base,
         processes=tuple(plants.processes_in(Path(entry.data_dir).expanduser(), name, logs=logs)),
+        why="" if seen.owned else seen.reason,
+        made_elsewhere=elsewhere,
+        home=Path(data_dir).parent,
     )
 
 
@@ -103,6 +145,74 @@ def _by_role(seen: Look) -> list[str]:
     return lines
 
 
+def by_hand(pids) -> str:
+    """The command that ends these processes on this PC, without this product."""
+    pids = [str(p) for p in pids]
+    if sys.platform == "win32":
+        return f"Stop-Process -Id {','.join(pids)}      (in PowerShell)"
+    return f"kill {' '.join(pids)}"
+
+
+#: The variable that points `fsmes demo` at another folder. The same name as
+#: `fsmes.standalone.HOME_ENV`, which imports this module; a test holds the two
+#: together.
+HOME_ENV = "FSMES_HOME"
+
+
+def fresh_start(name: str, folder: Path) -> str:
+    """The command that runs this plant from a new folder, on this platform."""
+    if sys.platform == "win32":
+        return f'$env:{HOME_ENV} = "{folder}"; fsmes demo {name}      (in PowerShell)'
+    return f"{HOME_ENV}={folder} fsmes demo {name}"
+
+
+def _made_elsewhere(seen: Look) -> list[str]:
+    """A folder whose record names another machine or account: said so, and
+    the way on that works - a new folder - with the old one left as it is.
+
+    No way to take the plant over is offered: whether one should exist is a
+    decision not made yet. Processes are listed only for the same machine and
+    another account, where they can be real; the numbers a record from another
+    PC holds are that PC's, and whatever holds them here is not this plant.
+    """
+    made_on, made_by, host, user = seen.made_elsewhere or ("?", "?", "?", "?")
+    came = ("it came from another PC" if seen.from_another_pc
+            else "it was made by another account on this PC")
+    home = seen.home or Path(".")
+    lines = [f"  this folder was made on {made_on} by {made_by}; this is {host} as {user}; "
+             f"{came}.",
+             f"  {seen.name} in it is left as it is: a plant is started and stopped only by "
+             "the machine and the account that made it."]
+    if seen.alive and not seen.from_another_pc:
+        lines += [f"  {len(seen.alive)} of its {len(seen.processes)} processes are still "
+                  "alive on this PC:", *[f"      still alive: {p.said} (pid {p.pid})"
+                                         for p in seen.alive],
+                  "  to end them by hand:", f"      {by_hand(p.pid for p in seen.alive)}"]
+    lines += ["  to run it here, start fresh in a new folder (the old one is not touched):",
+              f"      {fresh_start(seen.name, home.with_name(home.name + '-new'))}"]
+    return lines
+
+
+def _not_ours_to_stop(seen: Look) -> list[str]:
+    """What is alive, why this installation will not stop it, and how to.
+
+    The way out has to be one that works in this state, and `fsmes demo
+    <plant> stop` does not: it goes through the same gate. Ending a process
+    by its number does, and the numbers are the ones this plant's own pid
+    file recorded, checked against when each process started, so they are
+    not another program's that Windows has given the same number since.
+    """
+    return [
+        f"  {seen.name} is not owned by this installation, and {len(seen.alive)} of its "
+        f"{len(seen.processes)} processes are still alive:",
+        *_by_role(seen),
+        f"  this installation will not stop them, because it does not own {seen.name}:",
+        *(f"    {line}" for line in seen.why.splitlines()),
+        "  they are this PC's own processes; to end them by hand:",
+        f"      {by_hand(p.pid for p in seen.alive)}",
+    ]
+
+
 def what_status_should_say(seen: Look) -> list[str]:
     """`fsmes demo <plant> status`, after the fleet has said owned and answering.
 
@@ -110,6 +220,8 @@ def what_status_should_say(seen: Look) -> list[str]:
     ever acted on. The last line is always a command, because at 07:50 the
     question was not *what state is it in*, it was *what do I do*.
     """
+    if seen.made_elsewhere:
+        return _made_elsewhere(seen)
     if not seen.owned and not seen.processes:
         return []
     if seen.answering:
@@ -123,6 +235,15 @@ def what_status_should_say(seen: Look) -> list[str]:
             f"      fsmes demo {seen.name} stop      (stops what is left and clears the record)",
             f"      fsmes demo {seen.name}           (starts it again)",
         ]
+    if seen.held_elsewhere:
+        return _not_ours_to_stop(seen)
+    if seen.alive:
+        # Not reached by any state `look` can return today - every plant with
+        # live processes and no answer is one of the two above - and kept so
+        # that the sentence below can never be said over a list of live ones,
+        # which is what it was on 2026-12-02.
+        return [f"  {seen.name} is not answering, and {len(seen.alive)} of its "
+                f"{len(seen.processes)} processes are still alive:", *_by_role(seen)]
     if seen.processes:
         return [
             f"  {seen.name} is not running: none of the {len(seen.processes)} processes it "
@@ -149,6 +270,23 @@ def what_stop_found(seen: Look) -> list[str]:
         return [f"  {seen.name} was not answering and none of the {len(seen.processes)} "
                 "processes it started is alive; clearing what is left of it."]
     return []
+
+
+def what_a_refused_stop_leaves(seen: Look) -> list[str]:
+    """The lines after `fsmes fleet stop` refused, when something is still alive.
+
+    The refusal is the gate's sentence, printed above this by the fleet. On
+    its own it reads as a stop that did nothing; what was missing was what is
+    still running and how to end it.
+    """
+    if seen.made_elsewhere:
+        return _made_elsewhere(seen)
+    if not seen.alive:
+        return []
+    if seen.owned:
+        return [f"  {len(seen.alive)} of its processes are still alive: "
+                f"{by_hand(p.pid for p in seen.alive)} ends them."]
+    return _not_ours_to_stop(seen)
 
 
 def what_stop_leaves(seen: Look) -> list[str]:
@@ -261,6 +399,8 @@ def in_the_way(name: str, pack: Path, *, data_dir: Path, logs: Path | None = Non
     caller does not start.
     """
     seen = look(name, data_dir=data_dir, logs=logs, ask=ask)
+    if seen.made_elsewhere:
+        return [f"  not starting {name}:", *_made_elsewhere(seen)]
     if seen.answering:
         # Already up. `fsmes fleet start` says so itself, in its own words.
         return []
@@ -274,6 +414,8 @@ def in_the_way(name: str, pack: Path, *, data_dir: Path, logs: Path | None = Non
             f"      fsmes demo {name} stop      (stops what is left and clears the record)",
             f"      fsmes demo {name}           (starts it again)",
         ]
+    if seen.held_elsewhere:
+        return [f"  not starting {name}:", *_not_ours_to_stop(seen)]
     try:
         wanted = ports_of(pack)
     except (OSError, KeyError, ValueError):

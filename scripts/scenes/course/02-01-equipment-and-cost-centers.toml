@@ -237,7 +237,6 @@ label = "Nothing"
 do = "say"
 line = "And its parent is FORK1LINE. That one cell is the mould's place in the tree."
 at = "#eq-table tbody tr:nth-child(2) td:nth-child(4)"
-label = "Parent"
 
 [[step]]
 do = "mark"
@@ -501,9 +500,9 @@ seconds = 4.5
 
 [[step]]
 do = "say"
-line = "And a machine under a machine cannot even be asked. The parent list holds only the company, the site, the areas and the lines."
+line = "The parent list now holds the machines too, so a heater band can go under its mould. Only parts of machines are left out."
 at = "#eq-parent"
-label = "No machines"
+label = "Machines too"
 
 [[step]]
 do = "fill"

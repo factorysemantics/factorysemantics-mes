@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import ipaddress
 import json
 import os
 import shutil
@@ -433,6 +434,88 @@ def _alive(pid: int) -> bool:
     return True
 
 
+#: Seconds a recorded process may appear to have started after its pid file
+#: was written and still be the one that was recorded. The file is written
+#: after every process in it has been launched, so the true margin is below
+#: zero; this only absorbs the two clocks being read a moment apart.
+STARTED_SLACK = 5.0
+
+
+def _started_on_windows(pid: int) -> float | None:
+    """When this process was created, in seconds since the epoch.
+
+    `GetProcessTimes` reads the creation time Windows stored when the process
+    was made - a fixed wall-clock moment, not one worked out afresh from an
+    uptime - with the same least authority `_alive_on_windows` uses.
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        return None
+    try:
+        created, ended, kernel, user = (wintypes.FILETIME() for _ in range(4))
+        if not kernel32.GetProcessTimes(handle, ctypes.byref(created), ctypes.byref(ended),
+                                        ctypes.byref(kernel), ctypes.byref(user)):
+            return None
+        ticks = (created.dwHighDateTime << 32) | created.dwLowDateTime
+        # 100-nanosecond ticks since 1601-01-01, the FILETIME epoch.
+        return ticks / 10_000_000 - 11_644_473_600
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def _started_at(pid: int) -> float | None:
+    """When this process started, or None where that is not asked.
+
+    Asked on Windows only. Windows hands a dead process's pid to the next
+    process that wants one, soon and often, and a pid file left by a plant
+    that died with the PC - or was stopped by a release that is no longer
+    installed - then names whatever runs under those numbers now. Linux's
+    answer is worked out from the boot time and a tick count, and moves when
+    the clock is stepped after boot (a Raspberry Pi with no clock does that on
+    every start), which would turn a running plant into a dead one; there a
+    pid is reused only after the whole pid range has gone round, and the
+    check is not made.
+    """
+    if sys.platform != "win32":
+        return None
+    try:
+        return _started_on_windows(pid)
+    except OSError:
+        return None
+
+
+def _recorded_alive(pid: int, written: float | None) -> bool:
+    """Is this the live process a pid file written at `written` recorded?
+
+    Alive is not enough. On 2026-12-02 a Windows PC upgraded from 0.3.1 was
+    told two of its plant's five processes were "still alive", with no Python
+    running on it at all; and `fsmes demo <plant> stop`, which passes
+    `--force`, would have ended whatever held those two numbers. A process
+    that started after the file naming it was written is not the one it
+    names. Where the start time cannot be read, the answer is the old one -
+    alive is alive - because a running plant reported as gone is the worse
+    mistake for every command but this one.
+    """
+    if not _alive(pid):
+        return False
+    started = _started_at(pid) if written is not None else None
+    return started is None or started <= written + STARTED_SLACK
+
+
+def _written(file: Path) -> float | None:
+    try:
+        return file.stat().st_mtime
+    except OSError:
+        return None
+
+
 def pids_in(where: Path, name: str) -> list[int]:
     """The live processes this plant's pid file names, read from the data
     directory itself.
@@ -447,7 +530,8 @@ def pids_in(where: Path, name: str) -> list[int]:
     if not f.is_file():
         return []
     pids = [int(x) for x in f.read_text(encoding="utf-8").split() if x.strip().isdigit()]
-    return [p for p in pids if _alive(p)]
+    written = _written(f)
+    return [p for p in pids if _recorded_alive(p, written)]
 
 
 def running_pids(root: Path, name: str) -> list[int]:
@@ -456,6 +540,42 @@ def running_pids(root: Path, name: str) -> list[int]:
 
 def dashboard_url(cfg: dict) -> str:
     return f"http://{cfg.get('api_host', '127.0.0.1')}:{cfg['api_port']}/dashboard"
+
+
+#: An opener that asks no proxy, for addresses that are this PC itself.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def is_this_pc(url: str) -> bool:
+    """Is this address the PC the question is asked on?
+
+    `localhost`, any loopback address (`127.x.x.x`, `::1`), and `0.0.0.0` /
+    `::`, which a plant may be told to serve on and which is reached here.
+    """
+    host = (urllib.parse.urlsplit(url).hostname or "").casefold()
+    if host == "localhost":
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_unspecified
+
+
+def open_url(url: str, *, timeout: float):
+    """`urlopen`, except that a question to this PC never goes through a proxy.
+
+    `urlopen` takes the system's proxy settings - the environment, and on
+    Windows the registry, which is where a company sets one. A proxy
+    elsewhere on the network cannot reach this PC's loopback, so a plant
+    running here and answering read as silent: on 2026-12-02 a work PC with a
+    system proxy set had its plant up, five of five processes alive, and
+    status said "answering: unknown". Other addresses keep the system's
+    settings, as before.
+    """
+    if is_this_pc(url):
+        return _DIRECT.open(url, timeout=timeout)
+    return urllib.request.urlopen(url, timeout=timeout)
 
 
 def health_report(cfg: dict, timeout: float = 4.0) -> tuple[str, dict]:
@@ -470,7 +590,7 @@ def health_report(cfg: dict, timeout: float = 4.0) -> tuple[str, dict]:
     host = cfg.get("api_host", "127.0.0.1")
     url = f"http://{host}:{cfg['api_port']}/health"
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as r:
+        with open_url(url, timeout=timeout) as r:
             if r.status != 200:
                 return f"HTTP {r.status}", {}
             try:
@@ -951,6 +1071,7 @@ def processes_in(where: Path, name: str, logs: Path | None = None) -> list[Recor
     if not pid_list.is_file():
         return []
     pids = [int(x) for x in pid_list.read_text(encoding="utf-8").split() if x.strip().isdigit()]
+    written = _written(pid_list)
 
     roles: dict[int, dict] = {}
     recorded = Path(where) / f"{name}.procs"
@@ -963,7 +1084,8 @@ def processes_in(where: Path, name: str, logs: Path | None = None) -> list[Recor
     for pid in pids:
         row = roles.get(pid, {})
         log = row.get("log", "")
-        out.append(Recorded(pid=pid, alive=_alive(pid), role=row.get("role", ""),
+        out.append(Recorded(pid=pid, alive=_recorded_alive(pid, written),
+                            role=row.get("role", ""),
                             log=str(logs / log) if (logs and log) else log))
     return out
 
