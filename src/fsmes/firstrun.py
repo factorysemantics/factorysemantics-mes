@@ -25,6 +25,7 @@ came from.
 
 from __future__ import annotations
 
+import sys
 import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,6 +44,8 @@ class Look:
     answering: bool
     url: str
     processes: tuple[plants.Recorded, ...] = ()
+    #: Why it is not owned, in the gate's own sentence, when it is not.
+    why: str = ""
 
     @property
     def alive(self) -> tuple[plants.Recorded, ...]:
@@ -61,6 +64,18 @@ class Look:
         which is a different sentence and `fsmes.fleet.owned` says it.
         """
         return self.owned and self.local and not self.answering and bool(self.alive)
+
+    @property
+    def held_elsewhere(self) -> bool:
+        """Alive, and refused by the gate: nothing here will stop it. Whether
+        it answers is not known - the gate refuses before it asks.
+
+        The state of a PC on 2026-12-02 after an upgrade: the gate would not
+        own the plant, so `fsmes demo <plant> stop` - which passes `--force`,
+        and `--force` never gets past ownership - printed the refusal and did
+        nothing, while status listed processes still alive.
+        """
+        return not self.owned and bool(self.alive)
 
 
 def look(name: str, *, data_dir: Path, logs: Path | None = None, ask=None) -> Look:
@@ -82,6 +97,7 @@ def look(name: str, *, data_dir: Path, logs: Path | None = None, ask=None) -> Lo
         answering=seen.answering,
         url=entry.base,
         processes=tuple(plants.processes_in(Path(entry.data_dir).expanduser(), name, logs=logs)),
+        why="" if seen.owned else seen.reason,
     )
 
 
@@ -101,6 +117,34 @@ def _by_role(seen: Look) -> list[str]:
         where = f" - its log is {p.log}" if p.log else ""
         lines.append(f"      gone: {p.said} (pid {p.pid}){where}")
     return lines
+
+
+def by_hand(pids) -> str:
+    """The command that ends these processes on this PC, without this product."""
+    pids = [str(p) for p in pids]
+    if sys.platform == "win32":
+        return f"Stop-Process -Id {','.join(pids)}      (in PowerShell)"
+    return f"kill {' '.join(pids)}"
+
+
+def _not_ours_to_stop(seen: Look) -> list[str]:
+    """What is alive, why this installation will not stop it, and how to.
+
+    The way out has to be one that works in this state, and `fsmes demo
+    <plant> stop` does not: it goes through the same gate. Ending a process
+    by its number does, and the numbers are the ones this plant's own pid
+    file recorded, checked against when each process started, so they are
+    not another program's that Windows has given the same number since.
+    """
+    return [
+        f"  {seen.name} is not owned by this installation, and {len(seen.alive)} of its "
+        f"{len(seen.processes)} processes are still alive:",
+        *_by_role(seen),
+        f"  this installation will not stop them, because it does not own {seen.name}: "
+        f"{seen.why}",
+        "  they are this PC's own processes; to end them by hand:",
+        f"      {by_hand(p.pid for p in seen.alive)}",
+    ]
 
 
 def what_status_should_say(seen: Look) -> list[str]:
@@ -123,6 +167,15 @@ def what_status_should_say(seen: Look) -> list[str]:
             f"      fsmes demo {seen.name} stop      (stops what is left and clears the record)",
             f"      fsmes demo {seen.name}           (starts it again)",
         ]
+    if seen.held_elsewhere:
+        return _not_ours_to_stop(seen)
+    if seen.alive:
+        # Not reached by any state `look` can return today - every plant with
+        # live processes and no answer is one of the two above - and kept so
+        # that the sentence below can never be said over a list of live ones,
+        # which is what it was on 2026-12-02.
+        return [f"  {seen.name} is not answering, and {len(seen.alive)} of its "
+                f"{len(seen.processes)} processes are still alive:", *_by_role(seen)]
     if seen.processes:
         return [
             f"  {seen.name} is not running: none of the {len(seen.processes)} processes it "
@@ -149,6 +202,21 @@ def what_stop_found(seen: Look) -> list[str]:
         return [f"  {seen.name} was not answering and none of the {len(seen.processes)} "
                 "processes it started is alive; clearing what is left of it."]
     return []
+
+
+def what_a_refused_stop_leaves(seen: Look) -> list[str]:
+    """The lines after `fsmes fleet stop` refused, when something is still alive.
+
+    The refusal is the gate's sentence, printed above this by the fleet. On
+    its own it reads as a stop that did nothing; what was missing was what is
+    still running and how to end it.
+    """
+    if not seen.alive:
+        return []
+    if seen.owned:
+        return [f"  {len(seen.alive)} of its processes are still alive: "
+                f"{by_hand(p.pid for p in seen.alive)} ends them."]
+    return _not_ours_to_stop(seen)
 
 
 def what_stop_leaves(seen: Look) -> list[str]:
@@ -274,6 +342,8 @@ def in_the_way(name: str, pack: Path, *, data_dir: Path, logs: Path | None = Non
             f"      fsmes demo {name} stop      (stops what is left and clears the record)",
             f"      fsmes demo {name}           (starts it again)",
         ]
+    if seen.held_elsewhere:
+        return [f"  not starting {name}:", *_not_ours_to_stop(seen)]
     try:
         wanted = ports_of(pack)
     except (OSError, KeyError, ValueError):

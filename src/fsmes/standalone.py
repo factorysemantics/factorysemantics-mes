@@ -625,6 +625,12 @@ def stop(name: str, *, where: Path | None = None, echo=print) -> int:
     if code == 0:
         for line in firstrun.what_stop_leaves(seen):
             echo(line)
+    else:
+        # Looked at again: the refusal may have come after a part of it
+        # stopped, and the numbers said must be the ones still alive now.
+        for line in firstrun.what_a_refused_stop_leaves(
+                firstrun.look(name, data_dir=data_dir(where), logs=logs_dir(name, where))):
+            echo(line)
     return code
 
 
