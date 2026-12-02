@@ -1801,10 +1801,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#050-to-the-next-release" class="md-nav__link">
+  <a href="#050-to-060" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.5.0 to the next release
+        0.5.0 to 0.6.0
       
     </span>
   </a>
@@ -4352,6 +4352,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../releases/0.6.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0.6.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../releases/0.5.0/" class="md-nav__link">
         
   
@@ -4690,10 +4718,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#050-to-the-next-release" class="md-nav__link">
+  <a href="#050-to-060" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.5.0 to the next release
+        0.5.0 to 0.6.0
       
     </span>
   </a>
@@ -5006,8 +5034,9 @@ carries an <strong>Honesty</strong> section for anything that changed what a num
 <em>means</em> — a KPI formula, a state mapping, a counter rule. Read that section
 before upgrading a plant that anyone reads numbers off, because a number that
 changes meaning without anyone noticing is worse than one that breaks.</p>
-<h2 id="050-to-the-next-release">0.5.0 to the next release<a class="headerlink" href="#050-to-the-next-release" title="Permanent link">&para;</a></h2>
-<p>Migrations so far, each one adding and none changing a row:</p>
+<h2 id="050-to-060">0.5.0 to 0.6.0<a class="headerlink" href="#050-to-060" title="Permanent link">&para;</a></h2>
+<p><strong>Four migrations</strong> — 0.5.0's head was <code>c8e2f4a6d1b7</code>; 0.6.0's is
+<code>c8d3f1a6e902</code>. Each adds; none changes or removes a row:</p>
 <table>
 <thead>
 <tr>
@@ -5017,11 +5046,94 @@ changes meaning without anyone noticing is worse than one that breaks.</p>
 </thead>
 <tbody>
 <tr>
+<td><code>f3a9c1d27b64</code></td>
+<td>two tables: <code>gauge_studies</code> and <code>gauge_study_readings</code>, for the gauge studies module. Made whether or not a plant switches the module on; a plant that never plans a study has nothing in them</td>
+</tr>
+<tr>
+<td><code>e7b2d4f9a1c3</code></td>
+<td>two columns on <code>maintenance_orders</code>: <code>part_code</code>, <code>part_qty</code>. Empty means no part was recorded, which is every repair order you have</td>
+</tr>
+<tr>
 <td><code>b4e9c2a7d815</code></td>
 <td>one column on <code>maintenance_orders</code>: <code>part_name</code>, the part's name as the ERP's parts list gave it when the job closed. Empty on every job closed before, and on a job whose part the ERP did not list</td>
 </tr>
+<tr>
+<td><code>c8d3f1a6e902</code></td>
+<td>one column on <code>recommended_adjustments</code>: <code>approved_in_shadow</code>, whether shadow mode was on when a setpoint change was approved. Empty on every approval you have</td>
+</tr>
 </tbody>
 </table>
+<div class="highlight"><pre><span></span><code>pg_dump<span class="w"> </span>-Fc<span class="w"> </span>-d<span class="w"> </span>yourplantdb<span class="w"> </span>-f<span class="w"> </span>before-0.6.0.dump<span class="w">  </span><span class="c1"># first, always (on SQLite: fsmes backup)</span>
+py<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>factorysemantics-mes<span class="w">  </span><span class="c1"># or: pipx upgrade factorysemantics-mes</span>
+fsmes<span class="w"> </span>--version<span class="w">                                   </span><span class="c1"># 0.6.0</span>
+fsmes<span class="w"> </span>db-status<span class="w"> </span>--pack<span class="w"> </span>packs/yourplant<span class="w">            </span><span class="c1"># behind: c8e2f4a6d1b7, head c8d3f1a6e902</span>
+fsmes<span class="w"> </span>init-db<span class="w">   </span>--pack<span class="w"> </span>packs/yourplant<span class="w">            </span><span class="c1"># c8e2f4a6d1b7 -&gt; c8d3f1a6e902</span>
+fsmes<span class="w"> </span>db-status<span class="w"> </span>--pack<span class="w"> </span>packs/yourplant<span class="w">            </span><span class="c1"># should now agree; it exits non-zero if not</span>
+</code></pre></div>
+<p>For a plant in a fleet, <code>--plant yourplant</code> instead of <code>--pack</code>;
+<code>fsmes plant &lt;name&gt; migrate</code> does the same and refuses a running plant.</p>
+<p><strong>Three things to check, depending on how your plant runs:</strong></p>
+<ul>
+<li><em>You write the order code to a machine.</em> That is now opt-in: a machine
+  gets its order code written only if its tag map names an <code>order_tag</code>.
+  Add the line for each machine that should get one.</li>
+<li><em>You approved setpoint changes while shadow mode was on.</em> They go back
+  to proposed, with an audit line, the first time the plant starts with
+  shadow mode off. Approve again the ones you still want.</li>
+<li><em>You run the container image.</em> It now runs as uid 10001, and a volume an
+  earlier image wrote belongs to root. Hand it over once before starting
+  the new image; the command is on <a href="../deploy/">the deploy page</a> and in the
+  changelog. And with <code>MES_SHADOW</code> on, the plant will not start on a lab
+  default password or session key; it names the settings to change.</li>
+</ul>
+<p>No OEE, count or state rule changed. The changelog's <strong>Honesty</strong> entries are
+about what the screens <em>say</em>: the Floor's quality check now reports a chart
+signal it used to hide, takes a reading at the precision it was measured,
+and the chat withholds a Cpk the SPC screen withholds.</p>
+<p><strong>A plant made by <code>fsmes demo bottling</code>: start it.</strong> As in 0.5.0, the first
+start copies the database beside itself, brings it up to date and says so in
+one line.</p>
+<p><strong>A cutlery plant made by 0.5.0</strong> starts and works on the new schema, but
+keeps the pack copy it was built from: 150 machines, no heater bands, no
+line cost centers, no 3D models. <code>--refresh</code> replaces the pack copy and does
+not touch the database; <code>fsmes pack apply</code> on the refreshed copy then adds
+the bands (195 rows) but leaves the cost centers empty on rows that already
+exist. A fresh home is the clean way to see 0.6.0's plant:
+<code>fsmes demo cutlery --home &lt;a new folder&gt;</code> builds 195 rows with 61 cost
+centers, and the old home is left as it was.</p>
+<p><strong>Tried, and how far.</strong> All on Linux. The PostgreSQL and bottling trials
+were run again on 2026-12-01, after the fourth migration landed:</p>
+<ul>
+<li><em>PostgreSQL.</em> A schema made by the 0.5.0 wheel from PyPI (<code>init-db</code>, then
+  <code>seed</code>) on an empty PostgreSQL 16.15, then the 0.6.0 wheel (on 2026-11-29 the
+  same, at three migrations, on PostgreSQL 18.6):</li>
+</ul>
+<div class="highlight"><pre><span></span><code>$ fsmes db-status
+Current: c8e2f4a6d1b7
+Head:    c8d3f1a6e902
+The database is behind. Bring it up with `fsmes init-db`.
+$ fsmes init-db
+Database schema upgraded: c8e2f4a6d1b7 -&gt; c8d3f1a6e902.
+$ fsmes db-status
+Current: c8d3f1a6e902
+Head:    c8d3f1a6e902
+The database is at the current schema.
+</code></pre></div>
+<p>The two tables and four columns were there. Served by 0.6.0, <code>/health</code>,
+  <code>/masterdata/equipment</code>, <code>/analysis/oee</code>, <code>/dashboard/summary</code> and
+  <code>/maintenance/orders</code> answered 200.
+- <em>The demo plant.</em> <code>fsmes demo bottling</code> from the 0.5.0 wheel off PyPI in an
+  empty venv, stopped; then the 0.6.0 wheel in a second empty venv,
+  <code>fsmes demo bottling</code>, nothing else typed:</p>
+<div class="highlight"><pre><span></span><code>bottling: database backed up to .../data/bottling.db.pre-migrate-20261201-110440, schema c8e2f4a6d1b7 -&gt; c8d3f1a6e902
+</code></pre></div>
+<p><code>fsmes demo bottling status</code> said the schema was at head, the new column
+  was in the database and <code>/health</code> answered 200. It stopped clean. On
+  2026-11-29, at three migrations, the same five reads also answered 200,
+  and a write sent with <code>Idempotency-Key</code> (what the assistant's "Do it"
+  sends) answered 500 under 0.5.0 and 201 under 0.6.0.
+- <em>The cutlery plant</em>, made by 0.5.0 and started under 0.6.0 (tried on
+  2026-11-28, before the third and fourth migrations): the schema came up the same way, and the pack copy behaved as described above.</p>
 <h2 id="042-to-050">0.4.2 to 0.5.0<a class="headerlink" href="#042-to-050" title="Permanent link">&para;</a></h2>
 <p><strong>Three migrations</strong> — 0.4.2's head was <code>2c6e817b9faf</code>; 0.5.0's is
 <code>c8e2f4a6d1b7</code>. Each one adds columns or tables. None of them changes or
