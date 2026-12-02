@@ -30,7 +30,7 @@ class _Placeholders(HTMLParser):
 
 def _placeholders() -> list[str]:
     reader = _Placeholders()
-    reader.feed(ADMIN.read_text())
+    reader.feed(ADMIN.read_text(encoding="utf-8"))
     return reader.found
 
 
