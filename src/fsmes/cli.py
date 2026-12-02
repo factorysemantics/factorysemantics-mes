@@ -1614,8 +1614,12 @@ def _plant_from_a_shape(shape: str | None, *, name: str | None, buffer: int | No
             return 1
     finally:
         shutil.rmtree(staging, ignore_errors=True)
-    code = standalone.build_and_start(plant_name, home_dir, placed, speed=speed,
-                                      echo=typer.echo)
+    try:
+        code = standalone.build_and_start(plant_name, home_dir, placed, speed=speed,
+                                          echo=typer.echo)
+    except standalone.CannotWrite as exc:
+        typer.echo(str(exc))
+        return 1
     if code:
         return code
     for line in standalone.how_to_sign_in(plant_name, placed):

@@ -664,3 +664,26 @@ def test_a_plant_that_did_not_say_what_it_has_to_run_is_unknown_and_not_empty():
     line = next(x for x in commands.render(a_row(book_said=None))
                 if x.strip().startswith("book"))
     assert "unknown" in line and "empty" not in line
+
+
+def test_a_home_whose_record_names_another_pc_and_user_is_refused_and_said_so(created):
+    """The home on 2026-12-02: made on another PC by another user, copied over.
+    The gate refuses it exactly as before; the demo path's look says why."""
+    from dataclasses import replace
+
+    from fsmes import firstrun
+
+    entry, fleet = created
+    where = commands.data_dir(fleet)
+    record = ownership.load(where)
+    ownership.save(ownership.Record(where=record.where, owned=(replace(
+        record.owned[0], created_on_host="another-pc", created_by_user="somebody-else"),)))
+
+    with pytest.raises(ownership.NotOwned):
+        ownership.gate("start", entry.name, data_dir=where)
+    seen = firstrun.look(entry.name, data_dir=where)
+    host, user = ownership.here()
+    assert seen.made_elsewhere == ("another-pc", "somebody-else", host, user)
+    assert seen.from_another_pc
+    said = "\n".join(firstrun.what_status_should_say(seen))
+    assert f"this folder was made on another-pc by somebody-else; this is {host} as {user}" in said

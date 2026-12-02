@@ -27,6 +27,8 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
+from fsmes.plant import open_url as _open
+
 
 def _timeout() -> float:
     """How long this console waits for one plant to answer.
@@ -134,7 +136,7 @@ def ask(where: str, path: str, *, timeout: float | None = None) -> Answer:
         timeout = _timeout()
     url = f"{where.rstrip('/')}{path}"
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:
+        with _open(url, timeout=timeout) as response:
             raw = response.read()
             status = response.status
     except urllib.error.HTTPError as exc:
@@ -186,7 +188,7 @@ def book(where: str, *, timeout: float | None = None) -> dict | None:
         timeout = _timeout()
     url = f"{where.rstrip('/')}/metrics"
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:
+        with _open(url, timeout=timeout) as response:
             if response.status != 200:
                 return None
             text = response.read().decode("utf-8", "replace")

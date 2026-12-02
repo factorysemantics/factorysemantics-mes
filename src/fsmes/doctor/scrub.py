@@ -201,7 +201,9 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 #: An interpreter or one of our own executables, with the version in its name:
 #: `python3.14`, `python.exe`, `pythonw3.13.exe`, `pypy3.10`. Carried whole
 #: because which Python this is, exactly, is the first thing a support call
-#: needs, and `aaaaaa#.##` is not an answer.
+#: needs, and `aaaaaa#.##` is not an answer. Only ever the last part of a
+#: path (`shape_path`): as a folder, `Python314` is a name somebody's
+#: installer chose, and the leak check refuses it.
 _EXECUTABLE = re.compile(r"^(python|pythonw|pypy|fsmes|uvicorn|pip)[0-9]*(\.[0-9]+)*t?(\.exe)?$",
                          re.IGNORECASE)
 
@@ -354,13 +356,20 @@ def shape_path(path, *, home: Path | None = None, keep: frozenset[str] | None = 
         # relative path on Linux, and resolving it would paste this machine's
         # working directory on the front of somebody else's Windows path -
         # which then matches the `~` anchor and reads as though it were ours.
+        #
+        # The deepest anchor wins, not the first. A stock Windows Python lives
+        # under the user's home (`~/AppData/Local/Programs/Python/Python314`),
+        # so the home matched first and left the interpreter's own folder name
+        # in the file - which the leak check, rightly, refused on 2026-12-02.
+        # `<python>/python.exe` says the same thing and nothing else.
+        found: list[tuple[Path, str]] = []
         for root, label in anchors:
             try:
-                rest = text.resolve().relative_to(root.resolve())
+                found.append((text.resolve().relative_to(root.resolve()), label))
             except (ValueError, OSError):
                 continue
-            prefix = label
-            break
+        if found:
+            rest, prefix = min(found, key=lambda hit: len(hit[0].parts))
         else:
             prefix = "/"
             rest = Path(*text.parts[1:])
@@ -371,9 +380,13 @@ def shape_path(path, *, home: Path | None = None, keep: frozenset[str] | None = 
         rest = Path(*text.parts[1:])
 
     said = []
-    for part in rest.parts:
+    last = len(rest.parts) - 1
+    for at, part in enumerate(rest.parts):
+        # An interpreter's name is carried only as the file at the end: a
+        # folder named like one (`Python314`, the folder a stock Windows
+        # install puts Python in) is somebody's folder like any other.
         if (part.lower() in allowed or carried_whole(part, extra=allowed)
-                or _EXECUTABLE.match(part)):
+                or (at == last and _EXECUTABLE.match(part))):
             said.append(part)
         else:
             said.append(shape_token(part))
