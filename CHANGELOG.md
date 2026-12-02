@@ -22,8 +22,26 @@ goes under Honesty with a migration line, so plant people can find it.
   doctor --out` writes its file on a stock python.org Windows Python**: the
   path scrub no longer leaves the interpreter's folder (`Python314`) in the
   report. The leak check is unchanged. CI now runs the Windows suite on
-  Python 3.14 too, and a new job starts from a home the release on PyPI left
-  on a python.org 3.14 install.
+  Python 3.14 too, and a new job starts from a home 0.3.1 left on a
+  python.org 3.14 install and walks start, status and stop.
+- **`fsmes demo <plant> status` no longer says "none of the 5 processes is
+  alive" over a list of live ones.** A plant the ownership gate refuses, with
+  processes still alive, is now said as it is, and status, start and a
+  refused `stop` name the command that ends those processes on this PC
+  (`Stop-Process -Id ...` on Windows, `kill ...` elsewhere). The demo's own
+  stop goes through the same gate, so it cannot do that itself.
+- **`fsmes demo <plant>` on a folder made on another PC or by another account
+  says so.** A home copied or synced from another PC carries an ownership
+  record naming that PC and its user, and start, status and stop were refused
+  with no word of why. They now say "this folder was made on <host> by
+  <user>; this is <host> as <user>; it came from another PC" and give the way
+  on that works: start fresh in a new folder with `FSMES_HOME`, the old one
+  left untouched. The ownership check itself is unchanged.
+- **On Windows a pid file no longer names another program's process.**
+  Windows reuses process numbers, and a pid file an older run left could
+  point at whatever holds those numbers now. A recorded process counts as
+  the plant's only if it started before its pid file was written, so status
+  no longer reports it and stop no longer ends it.
 
 ## [0.6.0] — 2026-11-28
 

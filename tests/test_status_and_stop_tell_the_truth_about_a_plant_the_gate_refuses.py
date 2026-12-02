@@ -21,6 +21,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 from fsmes import firstrun
 from fsmes import plant as plants
@@ -54,7 +55,7 @@ def test_status_never_says_none_is_alive_over_a_list_of_live_processes():
 def test_status_of_a_refused_plant_says_why_and_how_to_end_what_is_alive():
     said = "\n".join(firstrun.what_status_should_say(a_refused_plant(4200, 4300)))
 
-    assert "does not own bottling" in said and REFUSED in said
+    assert "does not own bottling" in said and REFUSED.splitlines()[0] in said
     assert firstrun.by_hand([4200, 4300]) in said
     assert "fsmes demo bottling stop" not in said, (
         "the stop goes through the same gate, so naming it here is naming a dead end")
@@ -141,3 +142,57 @@ def test_a_pid_file_naming_a_process_started_since_reads_as_nothing_alive_on_win
     finally:
         before.kill()
         before.wait(timeout=30)
+
+
+# ------------------------------------------ a folder made on another PC, copied over
+#
+# The cause on 2026-12-02: the home's ownership record named a host and a user
+# that were both not that PC's, because the folder had been made on another PC
+# and come over with its files. The gate refused, correctly, and stays as it
+# is. What was missing was the sentence: where the folder was made, where this
+# is, and the way on that works - a new folder - with the old one untouched.
+
+
+def a_copied_plant(*alive: int, host: str = "another-pc") -> firstrun.Look:
+    seen = a_refused_plant(*alive)
+    from dataclasses import replace
+    return replace(seen, made_elsewhere=(host, "somebody-else", "pc-of-pjq", "pjq"),
+                   home=Path("/home/pjq/fsmes"))
+
+
+def test_status_start_and_stop_on_a_folder_from_another_pc_say_where_it_was_made(
+        monkeypatch, tmp_path):
+    copied = a_copied_plant()
+    monkeypatch.setattr(firstrun, "look", lambda *a, **k: copied)
+    for said in (firstrun.what_status_should_say(copied),
+                 firstrun.what_a_refused_stop_leaves(copied),
+                 firstrun.in_the_way("bottling", tmp_path, data_dir=tmp_path)):
+        text = "\n".join(said)
+        assert ("this folder was made on another-pc by somebody-else; "
+                "this is pc-of-pjq as pjq; it came from another PC.") in text
+        assert firstrun.fresh_start("bottling", Path("/home/pjq/fsmes-new")) in text
+        assert "not touched" in text
+        assert "none of the" not in text
+
+
+def test_the_way_on_is_a_new_folder_never_a_take_over():
+    text = "\n".join(firstrun.what_status_should_say(a_copied_plant()))
+    assert f"{firstrun.HOME_ENV}=" in text or f"$env:{firstrun.HOME_ENV}" in text
+    assert "--force" not in text and "take" not in text
+
+
+def test_the_numbers_a_record_from_another_pc_holds_are_not_offered_to_be_ended():
+    """They were that PC's processes; whatever holds them here is not this plant."""
+    text = "\n".join(firstrun.what_status_should_say(a_copied_plant(4200)))
+    assert "4200" not in text and firstrun.by_hand([4200]) not in text
+
+
+def test_made_by_another_account_on_this_pc_lists_what_is_alive_and_how_to_end_it():
+    text = "\n".join(firstrun.what_status_should_say(a_copied_plant(4200, host="pc-of-pjq")))
+    assert "it was made by another account on this PC" in text
+    assert "(pid 4200)" in text and firstrun.by_hand([4200]) in text
+
+
+def test_the_folder_variable_named_is_the_one_the_demo_reads():
+    from fsmes import standalone
+    assert firstrun.HOME_ENV == standalone.HOME_ENV

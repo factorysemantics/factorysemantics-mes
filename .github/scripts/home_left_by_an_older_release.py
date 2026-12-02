@@ -417,19 +417,27 @@ def main() -> None:
     finally:
         other.kill()
 
-    # Refused by the gate, with its processes up: the state the upgrade left
-    # that PC in. The record says another user made it, as his said another
-    # spelling of him did.
-    start()
     record = home / "data" / "ownership.toml"
+
+    def recorded_as(kept: str, host: str | None, user: str | None) -> None:
+        said = kept
+        if host is not None:
+            said = re.sub(r'created_on_host = "[^"]*"', f'created_on_host = "{host}"', said)
+        if user is not None:
+            said = re.sub(r'created_by_user = "[^"]*"', f'created_by_user = "{user}"', said)
+        record.write_text(said, encoding="utf-8")
+
+    # Made by another account on this PC, with its processes up: the record
+    # names another user, status and a refused stop list what is alive and
+    # the command that ends it, and those processes end by it.
+    start()
     kept = record.read_text(encoding="utf-8")
-    record.write_text(re.sub(r'created_by_user = "[^"]*"', 'created_by_user = "somebody-else"',
-                             kept), encoding="utf-8")
+    recorded_as(kept, None, "somebody-else")
     try:
-        said = status("refused by the ownership gate, still running")
-        if "does not own" not in said:
-            fail("status of a plant the gate refuses did not say it is not owned")
-        said = stop("refused by the ownership gate, still running", expect=1)
+        said = status("made by another account, still running")
+        if "made by another account on this PC" not in said:
+            fail("status of a plant another account made did not say so")
+        said = stop("made by another account, still running", expect=1)
         pids = alive_pids(said)
         hand = "Stop-Process -Id" if sys.platform == "win32" else "kill "
         if not pids or hand not in said:
@@ -443,8 +451,40 @@ def main() -> None:
     finally:
         record.write_text(kept, encoding="utf-8")
     stop("the record put back, nothing running")
-    results.append("status and stop: up, half dead, another program's pid, refused - all said "
-                   "and done as they should be")
+
+    # The PC on 2026-12-02: a folder made on another PC by another user and
+    # copied over. Start, status and stop each say so and name the way on;
+    # the way on - a new folder - starts the plant; the old folder is left
+    # byte for byte as it was.
+    recorded_as(kept, "another-pc", "somebody-else")
+    copied = record.read_bytes()
+    try:
+        for what, cmd in (("start", [fsmes(), "demo", PLANT, "--speed", args.speed]),
+                          ("status", [fsmes(), "demo", PLANT, "status"]),
+                          ("stop", [fsmes(), "demo", PLANT, "stop"])):
+            say(f"-- a folder from another PC: fsmes demo {PLANT} {what}")
+            code, said = run(cmd, env, timeout=600)
+            never_contradicts(f"a folder from another PC, {what}", said)
+            if what != "status" and code == 0:
+                fail(f"{what} on a folder from another PC exited 0")
+            if "it came from another PC" not in said or "FSMES_HOME" not in said:
+                fail(f"{what} on a folder from another PC did not say so, or the way on")
+        if record.read_bytes() != copied:
+            fail("the folder from another PC was changed")
+        fresh = work / "fsmes-new"
+        anew = {**env, "FSMES_HOME": str(fresh)}
+        say(f"-- the way on: FSMES_HOME={fresh.name} fsmes demo {PLANT}")
+        code, _ = run([fsmes(), "demo", PLANT, "--speed", args.speed], anew)
+        if code != 0:
+            fail(f"the fresh start in a new folder exited {code}")
+        until_it_answers()
+        code, _ = run([fsmes(), "demo", PLANT, "stop"], anew, timeout=600)
+        if code != 0:
+            fail(f"the stop in the new folder exited {code}")
+    finally:
+        record.write_text(kept, encoding="utf-8")
+    results.append("status and stop: up, half dead, another program's pid, another account, "
+                   "a folder from another PC - all said and done as they should be")
 
     say("== 5. fsmes doctor --out doctor.md, from this Python's own Scripts folder ==")
     out = work / "doctor.md"
