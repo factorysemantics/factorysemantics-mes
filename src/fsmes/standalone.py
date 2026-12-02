@@ -37,6 +37,8 @@ copies in the wheel are diffed against `labs/multiplant/<name>` by the
 
 from __future__ import annotations
 
+import contextlib
+import errno
 import filecmp
 import os
 import shutil
@@ -198,19 +200,85 @@ def write_fleet(where: Path) -> Path:
     installed later needs no second edit. Paths stay relative to the fleet
     file - that is what makes a fleet file and its packs movable together -
     and `data_dir` is absolute, because it is a statement about this machine.
+
+    **Written only when it would change** (2026-12-02). Until then every start
+    rewrote it, so a home whose file Windows would not let us rewrite - one
+    marked read-only, or held open by another program - could not start a
+    plant even when the file already said exactly the right thing. And an
+    existing file is opened as it stands and cut to length rather than
+    recreated, because Windows refuses to recreate a file marked hidden
+    (`CreateFile` with `CREATE_ALWAYS` is "access denied" on one) and is
+    happy to write into it.
     """
     packs = packs_dir(where)
     packs.mkdir(parents=True, exist_ok=True)
     listed = sorted(p.name for p in packs.iterdir() if (p / "plant.toml").is_file())
     file = fleet_file(where)
     file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(
-        FLEET_HEADER
-        + "\npacks = [" + ", ".join(f'"packs/{n}"' for n in listed) + "]\n"
-        + "\n[environment]\n"
-        + f'data_dir = "{data_dir(where).as_posix()}"\n',
-        encoding="utf-8")
+    text = (FLEET_HEADER
+            + "\npacks = [" + ", ".join(f'"packs/{n}"' for n in listed) + "]\n"
+            + "\n[environment]\n"
+            + f'data_dir = "{data_dir(where).as_posix()}"\n')
+    if file.is_file():
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            if file.read_text(encoding="utf-8") == text:
+                return file
+        with file.open("r+", encoding="utf-8") as existing:
+            existing.write(text)
+            existing.truncate()
+    else:
+        file.write_text(text, encoding="utf-8")
     return file
+
+
+class CannotWrite(RuntimeError):
+    """This home refused a write the demo's start needs; the message says why."""
+
+
+#: The errors that mean "not allowed to write here", as opposed to "full disk"
+#: or "no such drive". `PermissionError` is EACCES and EPERM; a read-only
+#: file system is its own errno.
+_REFUSED = (errno.EACCES, errno.EPERM, errno.EROFS)
+
+
+def refused_write(exc: OSError, name: str, where: Path) -> str:
+    """What a person reads when the home would not take a write, in words.
+
+    Never the bare errno: on 2026-12-02 "[Errno 13] Permission denied" on the
+    fleet file was the whole of what a person on a Windows PC was told, and it
+    names neither a cause nor a next step. This names the file, the reasons
+    that are likely, and the two ways out, the first of which is the one this
+    product itself causes: a plant started from this home earlier, perhaps by
+    an older install, still running.
+    """
+    file = exc.filename or where
+    system = "Windows" if sys.platform == "win32" else "This system"
+    move = ('$env:FSMES_HOME = "$HOME\\fsmes-demo"' if sys.platform == "win32"
+            else 'export FSMES_HOME="$HOME/fsmes-demo"')
+    return "\n".join([
+        f"  not starting {name}: {system} would not let this installation write {file}.",
+        "  The likely reasons:",
+        f"    - a plant from this folder is still running, perhaps one an older install "
+        f"started: stop it with `fsmes demo {name} stop`, then run `fsmes demo {name}` again;",
+        "    - the file or its folder is marked read-only, or another program has it open "
+        "(an editor, a sync or backup tool, an antivirus scan): close it, or clear the "
+        "read-only mark in the file's Properties;",
+        "    - the folder belongs to another user account, or to an administrator's "
+        "earlier run.",
+        f"  Or leave this folder alone and use another one: set {HOME_ENV} to an empty "
+        f"folder you own ({move}) and run `fsmes demo {name}` again.",
+    ])
+
+
+@contextlib.contextmanager
+def _writing_into(name: str, where: Path):
+    """Turn a refused write anywhere inside into one `CannotWrite`, said plainly."""
+    try:
+        yield
+    except OSError as exc:
+        if exc.errno in _REFUSED or isinstance(exc, PermissionError):
+            raise CannotWrite(refused_write(exc, name, where)) from exc
+        raise
 
 
 # ------------------------------------------------------------------ the replay
@@ -304,11 +372,12 @@ def prepare(name: str, *, where: Path | None = None, refresh: bool = False,
     """Everything a packaged plant needs before a process starts: the home, the
     pack copy, the fleet file, the replay. Returns the home and the pack."""
     where = (where or home()).expanduser()
-    where.mkdir(parents=True, exist_ok=True)
-    data_dir(where).mkdir(parents=True, exist_ok=True)
-    echo(f"  home: {where}")
-    pack = install_pack(name, where, refresh=refresh, echo=echo)
-    file = write_fleet(where)
+    with _writing_into(name, where):
+        where.mkdir(parents=True, exist_ok=True)
+        data_dir(where).mkdir(parents=True, exist_ok=True)
+        echo(f"  home: {where}")
+        pack = install_pack(name, where, refresh=refresh, echo=echo)
+        file = write_fleet(where)
     echo(f"  fleet: {file}")
     # Set before anything reads it: `fsmes.plant.environment()` caches the
     # table it finds, and every child process below inherits this.
@@ -448,6 +517,12 @@ def build_and_start(name: str, where: Path, pack: Path, *, speed: float | None =
     once a pack is under the home with a fleet file beside it, the two paths
     are the same `fsmes fleet` commands a checkout runs.
     """
+    with _writing_into(name, where):
+        return _build_and_start(name, where, pack, speed=speed, echo=echo)
+
+
+def _build_and_start(name: str, where: Path, pack: Path, *, speed: float | None,
+                     echo) -> int:
     # Look before launching five processes. A port somebody else holds does
     # not stop a start; it kills the process that wanted it a second later,
     # in a log file nobody is reading yet.
@@ -498,11 +573,12 @@ def prepare_built(name: str, source: Path, *, where: Path | None = None,
                   echo=print) -> tuple[Path, Path]:
     """`prepare`, for a pack built here rather than shipped in the package."""
     where = (where or home()).expanduser()
-    where.mkdir(parents=True, exist_ok=True)
-    data_dir(where).mkdir(parents=True, exist_ok=True)
-    echo(f"  home: {where}")
-    pack = place_pack(name, source, where, echo=echo)
-    file = write_fleet(where)
+    with _writing_into(name, where):
+        where.mkdir(parents=True, exist_ok=True)
+        data_dir(where).mkdir(parents=True, exist_ok=True)
+        echo(f"  home: {where}")
+        pack = place_pack(name, source, where, echo=echo)
+        file = write_fleet(where)
     echo(f"  fleet: {file}")
     os.environ[plants.REGISTRY_ENV] = str(file)
     plants.environment.cache_clear()
