@@ -1238,6 +1238,20 @@
      link can open a page on one, and back returns to the last. */
 
   let currentTab = null;
+  let showTab = null;
+
+  /* A page calls init only after its first answers are in, which on a slow
+     machine is a second or more after the tabs are on the screen. A click in
+     that second used to land on a button nothing listened to, and the page
+     stayed on its first tab. So the click is heard from the moment this file
+     runs, and all it does is set the hash - the hash is the tab, so init
+     opens the one that was clicked. */
+  document.addEventListener("click", (event) => {
+    const b = event.target.closest && event.target.closest(".tab[data-tab]");
+    if (!b) return;
+    if (location.hash !== `#${b.dataset.tab}`) location.hash = b.dataset.tab;
+    else if (showTab) showTab(b.dataset.tab);
+  });
 
   FS.tabs = {
     current: () => currentTab,
@@ -1252,9 +1266,7 @@
         for (const p of panels) p.hidden = p.dataset.panel !== name;
         onChange(name);
       };
-      for (const b of buttons) b.addEventListener("click", () => {
-        if (location.hash !== `#${b.dataset.tab}`) location.hash = b.dataset.tab; else show(b.dataset.tab);
-      });
+      showTab = show;
       window.addEventListener("hashchange", () => show(location.hash.slice(1)));
       show(location.hash.slice(1));
     },
