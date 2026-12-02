@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import ipaddress
 import json
 import os
 import shutil
@@ -541,6 +542,42 @@ def dashboard_url(cfg: dict) -> str:
     return f"http://{cfg.get('api_host', '127.0.0.1')}:{cfg['api_port']}/dashboard"
 
 
+#: An opener that asks no proxy, for addresses that are this PC itself.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def is_this_pc(url: str) -> bool:
+    """Is this address the PC the question is asked on?
+
+    `localhost`, any loopback address (`127.x.x.x`, `::1`), and `0.0.0.0` /
+    `::`, which a plant may be told to serve on and which is reached here.
+    """
+    host = (urllib.parse.urlsplit(url).hostname or "").casefold()
+    if host == "localhost":
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_unspecified
+
+
+def open_url(url: str, *, timeout: float):
+    """`urlopen`, except that a question to this PC never goes through a proxy.
+
+    `urlopen` takes the system's proxy settings - the environment, and on
+    Windows the registry, which is where a company sets one. A proxy
+    elsewhere on the network cannot reach this PC's loopback, so a plant
+    running here and answering read as silent: on 2026-12-02 a work PC with a
+    system proxy set had its plant up, five of five processes alive, and
+    status said "answering: unknown". Other addresses keep the system's
+    settings, as before.
+    """
+    if is_this_pc(url):
+        return _DIRECT.open(url, timeout=timeout)
+    return urllib.request.urlopen(url, timeout=timeout)
+
+
 def health_report(cfg: dict, timeout: float = 4.0) -> tuple[str, dict]:
     """Ask the port how it is, and keep what it said.
 
@@ -550,13 +587,10 @@ def health_report(cfg: dict, timeout: float = 4.0) -> tuple[str, dict]:
     which is the difference between "two nodes are up" and "two nodes are up
     and exactly one of them is reading the machines".
     """
-    # The fleet's own opener: a question to this PC never goes through a proxy.
-    from fsmes.fleet.observe import _open
-
     host = cfg.get("api_host", "127.0.0.1")
     url = f"http://{host}:{cfg['api_port']}/health"
     try:
-        with _open(url, timeout=timeout) as r:
+        with open_url(url, timeout=timeout) as r:
             if r.status != 200:
                 return f"HTTP {r.status}", {}
             try:

@@ -86,4 +86,4 @@ def test_the_start_wait_hears_it_too(a_plant_here, a_dead_proxy):
     ("http://10.0.0.7:8010", False), ("http://plant.example:8010", False),
 ])
 def test_only_this_pcs_own_addresses_skip_the_proxy(url, here):
-    assert observe.is_this_pc(url) is here
+    assert plants.is_this_pc(url) is here
