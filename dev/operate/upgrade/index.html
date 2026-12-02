@@ -5034,6 +5034,12 @@ carries an <strong>Honesty</strong> section for anything that changed what a num
 <em>means</em> — a KPI formula, a state mapping, a counter rule. Read that section
 before upgrading a plant that anyone reads numbers off, because a number that
 changes meaning without anyone noticing is worse than one that breaks.</p>
+<p><strong>On Windows, stop the plant before you upgrade.</strong> pip cannot replace
+<code>fsmes.exe</code> while a running plant holds it open; the upgrade ends in
+<code>[WinError 32]</code> (the file is being used by another process) and the old
+version stays. Stop it first — <code>fsmes demo bottling stop</code> for the demo,
+<code>fsmes plant &lt;name&gt; stop</code> for a plant of your own — then upgrade and start
+it again.</p>
 <h2 id="050-to-060">0.5.0 to 0.6.0<a class="headerlink" href="#050-to-060" title="Permanent link">&para;</a></h2>
 <p><strong>Four migrations</strong> — 0.5.0's head was <code>c8e2f4a6d1b7</code>; 0.6.0's is
 <code>c8d3f1a6e902</code>. Each adds; none changes or removes a row:</p>
