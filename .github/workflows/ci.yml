@@ -403,9 +403,28 @@ jobs:
           if (-not (Test-Path $python)) { throw "no Python at $python" }
           & $python --version
           "STOCK_PYTHON=$python" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-      - name: A home the release on PyPI left, then the upgrade - the demo starts or says why in words, and doctor writes its file
+      # 0.3.1 to 0.6.0 refused a person his own plant on 2026-12-02: the
+      # host and user it recorded did not equal the ones read at the next
+      # start. These print every name the PC goes by, from each shell a
+      # person might type in and from both Pythons, side by side.
+      - name: Who this PC says it is, from PowerShell
+        shell: pwsh
+        run: |
+          python .github/scripts/who_is_here.py pwsh
+          & $env:STOCK_PYTHON .github/scripts/who_is_here.py pwsh
+      - name: Who this PC says it is, from cmd
+        shell: cmd
+        run: |
+          python .github/scripts/who_is_here.py cmd
+          "%STOCK_PYTHON%" .github/scripts/who_is_here.py cmd
+      - name: Who this PC says it is, from Git Bash
         shell: bash
-        run: '"$STOCK_PYTHON" .github/scripts/home_left_by_an_older_release.py --wheel "$(ls dist/*.whl)" --speed 60'
+        run: |
+          python .github/scripts/who_is_here.py bash
+          "$STOCK_PYTHON" .github/scripts/who_is_here.py bash
+      - name: A home 0.3.1 left, then the upgrade - the demo starts, says its status and stops, or says why in words, and doctor writes its file
+        shell: bash
+        run: '"$STOCK_PYTHON" .github/scripts/home_left_by_an_older_release.py --wheel "$(ls dist/*.whl)" --previous 0.3.1 --speed 60'
 
   wheel-plant-from-shape:
     # The whole customer path, from a built wheel, on both runners, with the

@@ -25,7 +25,13 @@ folder):
    errno he saw), then with the new `fsmes demo bottling`, which must start
    the plant or stop with the plain message, and never print a bare errno or
    a traceback;
-4. `fsmes doctor --out doctor.md` from that Python's own `Scripts` folder:
+4. status and stop in each state that PC was in (2026-12-02, Discussion
+   #366): the plant up, half of it dead, a pid file naming numbers Windows
+   has since given to other programs, and the plant refused by the
+   ownership gate - status must never say "none alive" over a list of live
+   processes, stop must stop what is ours, leave alone what is not, and a
+   refused stop must name what is alive and the command that ends it;
+5. `fsmes doctor --out doctor.md` from that Python's own `Scripts` folder:
    the file is written, the leak check passed, and `Python314` is not in it.
 
 What the old release does is printed, never asserted: it is the finding, not
@@ -40,10 +46,12 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -171,6 +179,50 @@ def the_old_write(home: Path, env: dict) -> str:
         else f"exit {got.returncode}"
 
 
+def recorded_names(home: Path) -> None:
+    """The host and user the ownership record holds, beside this Python's own."""
+    import getpass
+    import socket
+
+    record = home / "data" / "ownership.toml"
+    try:
+        entries = tomllib.loads(record.read_text(encoding="utf-8")).get("owned") or []
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        say(f"  could not read {record}: {exc}")
+        return
+    here = (socket.gethostname(), getpass.getuser())
+    for entry in entries:
+        there = (entry.get("created_on_host", ""), entry.get("created_by_user", ""))
+        same = there == here
+        folded = [x.casefold() for x in there] == [x.casefold() for x in here]
+        verdict = "equal" if same else ("NOT EQUAL, only in capitals" if folded else "NOT EQUAL")
+        say(f"  {entry.get('name')}: recorded host {there[0]!r}, user {there[1]!r}; "
+            f"this Python reads host {here[0]!r}, user {here[1]!r}; {verdict}")
+
+
+def procs(home: Path) -> list[dict]:
+    try:
+        return json.loads((home / "data" / f"{PLANT}.procs").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def end(pid: int) -> None:
+    """End one process by its number, as `Stop-Process -Id` does."""
+    with contextlib.suppress(OSError):
+        os.kill(pid, 9 if sys.platform != "win32" else 15)
+
+
+def alive_pids(said: str) -> list[int]:
+    """The pids a status or a refusal says are still alive."""
+    return [int(m) for m in re.findall(r"still alive: .*?\(pid (\d+)\)", said)]
+
+
+def never_contradicts(what: str, said: str) -> None:
+    if "none of the" in said and "still alive:" in said:
+        fail(f"{what}: status said none of its processes is alive and listed live ones")
+
+
 # ----------------------------------------------------------------- the path
 
 
@@ -199,6 +251,7 @@ def main() -> None:
     if code != 0:
         fail(f"{old} could not start {PLANT} on this Python, so there is no older home to test")
     until_it_answers()
+    recorded_names(home)
     # A person edits the pack - the "differs from the one this installation
     # ships" line he saw - and the plant from the old install stays up for
     # scenario 2.
@@ -296,7 +349,104 @@ def main() -> None:
     demo("fleet file read-only, and it has to change", may_refuse=True)
     attrib("-r", fleet)
 
-    say("== 4. fsmes doctor --out doctor.md, from this Python's own Scripts folder ==")
+    say("== 4. status and stop, in each state that PC was in ==")
+
+    def status(what: str) -> str:
+        say(f"-- {what}: fsmes demo {PLANT} status")
+        _code, said = run([fsmes(), "demo", PLANT, "status"], env, timeout=300)
+        for never in NEVER:
+            if never in said:
+                fail(f"{what}: status printed {never!r}")
+        never_contradicts(what, said)
+        return said
+
+    def start() -> None:
+        code, _ = run([fsmes(), "demo", PLANT, "--speed", args.speed], env)
+        if code != 0:
+            fail(f"`fsmes demo {PLANT}` exited {code} on a home it should start")
+        until_it_answers()
+
+    def stop(what: str, *, expect: int = 0) -> str:
+        say(f"-- {what}: fsmes demo {PLANT} stop")
+        code, said = run([fsmes(), "demo", PLANT, "stop"], env, timeout=600)
+        if code != expect:
+            fail(f"{what}: stop exited {code}, expected {expect}")
+        return said
+
+    start()
+    if "is up" not in status("up"):
+        fail("status did not say the plant is up")
+
+    # Half of it dead: the dashboard ended by its number, the rest left up,
+    # the way his PC had a reader and a dashboard where five had been.
+    api = next((row["pid"] for row in procs(home) if "dashboard" in row["role"]), None)
+    if api is None:
+        fail("the roles file names no dashboard process")
+    end(api)
+    time.sleep(5)
+    said = status("the dashboard ended, the rest still running")
+    if "still alive:" not in said or f"fsmes demo {PLANT} stop" not in said:
+        fail("a half-dead plant's status did not list what is alive and the stop")
+    stop("the dashboard ended, the rest still running")
+    left = [row["pid"] for row in procs(home)]
+    if left:
+        fail(f"the stop left a roles file naming {left}")
+    status("after that stop")
+
+    # A pid file whose numbers belong to other programs now: written an hour
+    # ago, naming a process that started since. It is not the plant's.
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
+    try:
+        data = home / "data"
+        (data / f"{PLANT}.pids").write_text(str(other.pid), encoding="utf-8")
+        (data / f"{PLANT}.procs").write_text(json.dumps(
+            [{"pid": other.pid, "role": "the dashboard and the API", "log": "api.jsonl"}]),
+            encoding="utf-8")
+        an_hour_ago = time.time() - 3600
+        for f in (data / f"{PLANT}.pids", data / f"{PLANT}.procs"):
+            os.utime(f, (an_hour_ago, an_hour_ago))
+        said = status("a pid file naming a number another program holds now")
+        if sys.platform == "win32" and "still alive" in said:
+            fail("status called another program's process the plant's")
+        if sys.platform == "win32":
+            stop("a pid file naming a number another program holds now")
+            if other.poll() is not None:
+                fail("the stop ended a program the plant never started")
+        for f in (data / f"{PLANT}.pids", data / f"{PLANT}.procs"):
+            f.unlink(missing_ok=True)
+    finally:
+        other.kill()
+
+    # Refused by the gate, with its processes up: the state the upgrade left
+    # that PC in. The record says another user made it, as his said another
+    # spelling of him did.
+    start()
+    record = home / "data" / "ownership.toml"
+    kept = record.read_text(encoding="utf-8")
+    record.write_text(re.sub(r'created_by_user = "[^"]*"', 'created_by_user = "somebody-else"',
+                             kept), encoding="utf-8")
+    try:
+        said = status("refused by the ownership gate, still running")
+        if "does not own" not in said:
+            fail("status of a plant the gate refuses did not say it is not owned")
+        said = stop("refused by the ownership gate, still running", expect=1)
+        pids = alive_pids(said)
+        hand = "Stop-Process -Id" if sys.platform == "win32" else "kill "
+        if not pids or hand not in said:
+            fail("a refused stop did not name the processes still alive and how to end them")
+        for pid in pids:
+            end(pid)
+        time.sleep(5)
+        said = status("those processes ended by hand")
+        if "still alive:" in said:
+            fail("processes ended by the command the refusal named are still alive")
+    finally:
+        record.write_text(kept, encoding="utf-8")
+    stop("the record put back, nothing running")
+    results.append("status and stop: up, half dead, another program's pid, refused - all said "
+                   "and done as they should be")
+
+    say("== 5. fsmes doctor --out doctor.md, from this Python's own Scripts folder ==")
     out = work / "doctor.md"
     code, _ = run([fsmes(), "doctor", "--out", str(out)], env, timeout=300)
     if code != 0 or not out.is_file():
