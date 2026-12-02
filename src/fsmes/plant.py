@@ -550,10 +550,13 @@ def health_report(cfg: dict, timeout: float = 4.0) -> tuple[str, dict]:
     which is the difference between "two nodes are up" and "two nodes are up
     and exactly one of them is reading the machines".
     """
+    # The fleet's own opener: a question to this PC never goes through a proxy.
+    from fsmes.fleet.observe import _open
+
     host = cfg.get("api_host", "127.0.0.1")
     url = f"http://{host}:{cfg['api_port']}/health"
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as r:
+        with _open(url, timeout=timeout) as r:
             if r.status != 200:
                 return f"HTTP {r.status}", {}
             try:

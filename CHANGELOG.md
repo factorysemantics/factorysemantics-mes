@@ -37,6 +37,13 @@ goes under Honesty with a migration line, so plant people can find it.
   <user>; this is <host> as <user>; it came from another PC" and give the way
   on that works: start fresh in a new folder with `FSMES_HOME`, the old one
   left untouched. The ownership check itself is unchanged.
+- **A plant on this PC is asked directly, never through a proxy.** The
+  fleet's questions to a plant (`/health`, `/pack`, `/metrics`) and the start's
+  wait for it took the system's proxy settings, and a proxy elsewhere on the
+  network cannot reach this PC's loopback, so on a PC with a system proxy a
+  running plant read as "answering: unknown". Addresses that are this PC
+  (localhost, loopback, `0.0.0.0`) now skip the proxy; others keep the
+  system's settings.
 - **On Windows a pid file no longer names another program's process.**
   Windows reuses process numbers, and a pid file an older run left could
   point at whatever holds those numbers now. A recorded process counts as

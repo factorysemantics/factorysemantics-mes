@@ -22,8 +22,10 @@ plant's own corroboration - never quietly managed on faith.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 
@@ -120,6 +122,42 @@ def base(host: str, port: int | str) -> str:
     return f"http://{host or '127.0.0.1'}:{port}"
 
 
+#: An opener that asks no proxy, for addresses that are this PC itself.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def is_this_pc(url: str) -> bool:
+    """Is this address the PC the question is asked on?
+
+    `localhost`, any loopback address (`127.x.x.x`, `::1`), and `0.0.0.0` /
+    `::`, which a plant may be told to serve on and which is reached here.
+    """
+    host = (urllib.parse.urlsplit(url).hostname or "").casefold()
+    if host == "localhost":
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_unspecified
+
+
+def _open(url: str, *, timeout: float):
+    """`urlopen`, except that a question to this PC never goes through a proxy.
+
+    `urlopen` takes the system's proxy settings - the environment, and on
+    Windows the registry, which is where a company sets one. A proxy
+    elsewhere on the network cannot reach this PC's loopback, so a plant
+    running here and answering read as silent: on 2026-12-02 a work PC with a
+    system proxy set had its plant up, five of five processes alive, and
+    status said "answering: unknown". Other addresses keep the system's
+    settings, as before.
+    """
+    if is_this_pc(url):
+        return _DIRECT.open(url, timeout=timeout)
+    return urllib.request.urlopen(url, timeout=timeout)
+
+
 def ask(where: str, path: str, *, timeout: float | None = None) -> Answer:
     """Ask one plant one question. Never raises; silence is an answer.
 
@@ -134,7 +172,7 @@ def ask(where: str, path: str, *, timeout: float | None = None) -> Answer:
         timeout = _timeout()
     url = f"{where.rstrip('/')}{path}"
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:
+        with _open(url, timeout=timeout) as response:
             raw = response.read()
             status = response.status
     except urllib.error.HTTPError as exc:
@@ -186,7 +224,7 @@ def book(where: str, *, timeout: float | None = None) -> dict | None:
         timeout = _timeout()
     url = f"{where.rstrip('/')}/metrics"
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:
+        with _open(url, timeout=timeout) as response:
             if response.status != 200:
                 return None
             text = response.read().decode("utf-8", "replace")
