@@ -20,6 +20,11 @@ jobs:
         # its O_EXCL form precisely because there is no fcntl there.
         os: [ubuntu-latest, windows-latest]
         python-version: ["3.12", "3.13"]
+        # A stock Windows Python today is 3.14, and it is what the first
+        # person to run 0.6.0 on a work PC had (2026-12-02, Discussion #363).
+        include:
+          - os: windows-latest
+            python-version: "3.14"
 
     steps:
       - uses: actions/checkout@v7
@@ -360,6 +365,47 @@ jobs:
       - name: doctor writes a file with nothing of yours in it, in every state
         shell: bash
         run: python .github/scripts/doctor_writes_nothing_of_yours.py --wheel "$(ls dist/*.whl)" --speed 60
+
+  home-left-by-an-older-release:
+    # 2026-12-02: on a Windows PC with a stock python.org Python 3.14, the pip
+    # release's `fsmes demo bottling` stopped on "[Errno 13] Permission
+    # denied" on the fleet file in a home an older install had left, and
+    # `fsmes doctor --out` refused to write its report because the leak check
+    # found `Python314`, the folder that installer puts Python in. Every
+    # Windows job here ran on the runner's tool-cache Python and started from
+    # an empty home, so neither could show.
+    #
+    # So this one installs Python the way a person does - the python.org
+    # installer, per user, into its default folder - installs the release
+    # that is on PyPI into it, starts and stops the plant, then upgrades to
+    # the wheel under test and tries every way that home can refuse a write.
+    # What the old release does is printed (it is the finding); what the new
+    # one does is asserted.
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip build
+      - run: python -m build --wheel
+      - name: Python 3.14 from the python.org installer, per user, into its default folder
+        shell: pwsh
+        run: |
+          $version = "3.14.10"
+          $sha256 = "92480239264744fe0386a1bd8275786fefa126e3129e56a68e22b52c73329965"
+          $installer = "$env:RUNNER_TEMP\python-$version-amd64.exe"
+          Invoke-WebRequest "https://www.python.org/ftp/python/$version/python-$version-amd64.exe" -OutFile $installer
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $sha256) { throw "the installer is not the one this job names" }
+          Start-Process $installer -Wait -ArgumentList "/quiet", "InstallAllUsers=0", "PrependPath=0", "Include_launcher=0", "Include_test=0"
+          $python = "$env:LOCALAPPDATA\Programs\Python\Python314\python.exe"
+          if (-not (Test-Path $python)) { throw "no Python at $python" }
+          & $python --version
+          "STOCK_PYTHON=$python" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: A home the release on PyPI left, then the upgrade - the demo starts or says why in words, and doctor writes its file
+        shell: bash
+        run: '"$STOCK_PYTHON" .github/scripts/home_left_by_an_older_release.py --wheel "$(ls dist/*.whl)" --speed 60'
 
   wheel-plant-from-shape:
     # The whole customer path, from a built wheel, on both runners, with the

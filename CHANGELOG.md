@@ -10,6 +10,21 @@ goes under Honesty with a migration line, so plant people can find it.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`fsmes demo <plant>` on Windows no longer stops on "[Errno 13] Permission
+  denied" for a hidden fleet file.** Windows will not recreate a file marked
+  hidden, and the demo rewrote `fleet.toml` on every start. It now writes the
+  file only when it would change, and writes into an existing one instead of
+  recreating it. A write the home really refuses (read-only, held open by
+  another program, another user's folder) ends in one message naming the
+  file, the likely reasons and the next step, never a bare errno. **`fsmes
+  doctor --out` writes its file on a stock python.org Windows Python**: the
+  path scrub no longer leaves the interpreter's folder (`Python314`) in the
+  report. The leak check is unchanged. CI now runs the Windows suite on
+  Python 3.14 too, and a new job starts from a home the release on PyPI left
+  on a python.org 3.14 install.
+
 ## [0.6.0] — 2026-11-28
 
 ### Added
