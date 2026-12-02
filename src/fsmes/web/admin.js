@@ -253,6 +253,14 @@ function addOperationRow(seq) {
   nameInput.name = "op-name"; nameInput.placeholder = "Operation";
   const machine = el("select");
   machine.name = "op-equipment";
+  /* A new step starts on no machine. It used to start on the first node of
+     the tree - the enterprise, "cost center unknown" - so a step whose
+     picker was never touched was saved as run on the whole company, and
+     every row read as if a machine had been chosen (card
+     routing-to-cost-centers, 2026-12-02). */
+  const none = el("option", null, "Choose a machine — it sets the cost center…");
+  none.value = "";
+  machine.appendChild(none);
   for (const e of equipment) {
     const opt = el("option", null, `${e.code} — ${e.name} · cost center ${costCenterOf(e.code)}`);
     opt.value = e.code;
@@ -347,6 +355,11 @@ $("#form-routing").addEventListener("submit", async (event) => {
     equipment: row.querySelector('[name="op-equipment"]').value,
   })).filter((o) => o.name);
   if (!operations.length) { toast("A routing needs at least one operation.", "bad"); return; }
+  const unplaced = operations.filter((o) => !o.equipment).map((o) => o.seq);
+  if (unplaced.length) {
+    toast(`Choose a machine for step ${unplaced.join(", ")}: its cost center comes from it.`, "bad");
+    return;
+  }
   try {
     await api("/masterdata/routings", { method: "POST", body: {
       code: f.code.value.trim(),
