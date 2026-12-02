@@ -59,8 +59,15 @@ def attrib(flag: str, file: Path) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _writable_again(tmp_path):
+def _writable_again(monkeypatch, tmp_path):
+    """Every fleet file writable again, and the fleet variable `prepare` sets
+    put back: left set, it hands the next test this one's home."""
+    from fsmes import plant as plants
+
+    monkeypatch.setenv(plants.REGISTRY_ENV, "")
+    monkeypatch.delenv(plants.REGISTRY_ENV)
     yield
+    plants.environment.cache_clear()
     for file in tmp_path.rglob("fleet.toml"):
         if sys.platform == "win32":
             subprocess.run(["attrib", "-r", "-h", str(file)], check=False)

@@ -87,7 +87,10 @@ def test_doctor_writes_its_file_from_a_stock_windows_python(monkeypatch, tmp_pat
         "timestamp": "2026-12-02T07:00:00.000000Z",
         "event": "started", "cmd": windows_path}) + "\n", encoding="utf-8")
     monkeypatch.setenv(standalone.HOME_ENV, str(fsmes_home))
-    monkeypatch.delenv(plants.REGISTRY_ENV, raising=False)
+    # Set and then removed, so the value `doctor` sets is taken away again
+    # afterwards: a bare delenv of an absent variable records nothing to undo.
+    monkeypatch.setenv(plants.REGISTRY_ENV, "")
+    monkeypatch.delenv(plants.REGISTRY_ENV)
     monkeypatch.setattr("shutil.which", lambda name: str(python / "Scripts" / "fsmes.exe"))
 
     try:
