@@ -85,7 +85,10 @@ export class Picker {
 
   build() {
     const ring = new THREE.TorusGeometry(0.19, 0.045, 10, 28);
-    const ball = new THREE.SphereGeometry(0.1, 16, 12);
+    // A sensor's head is a small bead, not a balloon (the manager's word in
+    // Scott's name, 2026-11-28): a 10 cm ball on a stick read as a toy. The
+    // click target below is its own sphere and keeps its size.
+    const ball = new THREE.SphereGeometry(0.045, 16, 12);
     const stem = new THREE.CylinderGeometry(0.015, 0.015, PIN, 6);
     const hit = new THREE.SphereGeometry(0.26, 8, 6);
     const hitMaterial = new THREE.MeshBasicMaterial({ visible: false });

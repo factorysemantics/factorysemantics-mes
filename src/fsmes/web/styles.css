@@ -422,6 +422,11 @@ tbody tr.group th {
 /* A code typed against a datalist needs the room a select had: "Machine"
    truncated to "Machir" is not a label anyone can act on. */
 .row > input[list] { flex: 1 1 120px; }
+/* A code or a name typed in full needs the room for one: the equipment form
+   showed "FORK1_M" and "Heater ba" while two selects took the row (Scott,
+   via the manager, 2026-11-28). 26ch holds a 22-character band code and
+   "Melt temperature sensor". */
+.row > input.wide { flex: 1 1 26ch; }
 /* A labelled box in a row (Master data's place and cost center). */
 .row > .field { flex: 0 1 140px; min-width: 0; align-content: start; }
 .row > .field > input { width: 100%; box-sizing: border-box; }
@@ -528,6 +533,11 @@ nav.nav { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
   border-radius: var(--radius-sm);
 }
 .filter-bar input[type="search"] { flex: 1 1 120px; min-width: 0; }
+/* The non-conformances' Status choices carry their counts, which arrive a
+   moment after the list. Held to one width, so the counts never move the
+   search box beside it - not under the person's eye, and not out from under
+   a "Show me" ring placed before they came (the browser check of pull request 354). */
+.filter-bar #n-status { flex: none; width: 16em; }
 
 /* A list a supervisor takes to Excel: From/To in the bar where the list is
    dated, and the Export xlsx link at its right end (FS.exportXlsx). The same

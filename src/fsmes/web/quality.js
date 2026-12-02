@@ -683,6 +683,42 @@ function ncFilters() {
   return p;
 }
 
+/* "Still open" holds the two below it, so on a plant where nothing has been
+   decided "Still open" and "Awaiting a decision" list the same records, and a
+   supervisor looking for one to close read two filters that seemed to mean
+   one thing (card 2026-11-29-close-nonconformance). Each option says how many
+   it holds under the other filters, so "Decided, not closed · 0" answers the
+   question before it is asked. Three counts make all five. */
+const NC_STATE_GROUPS = ["open,under_review", "dispositioned", "closed"];
+
+async function countNcScopes() {
+  const others = new URLSearchParams();
+  for (const [key, value] of ncFilters()) if (key !== "status") others.append(key, value);
+  const totals = await Promise.all(NC_STATE_GROUPS.map((group) => {
+    const p = new URLSearchParams({ limit: "1" });
+    for (const one of group.split(",")) p.append("status", one);
+    for (const [key, value] of others) p.append(key, value);
+    return api(`/quality/nonconformances?${p}`).then((page) => page.total);
+  }));
+  const [waiting, decided, closed] = totals;
+  return {
+    "open,under_review,dispositioned": waiting + decided,
+    "open,under_review": waiting,
+    dispositioned: decided,
+    closed,
+    "": waiting + decided + closed,
+  };
+}
+
+function labelNcScopes(counts) {
+  for (const option of $("#n-status").options) {
+    option.dataset.name = option.dataset.name || option.textContent;
+    const n = counts && counts[option.value];
+    option.textContent = n === undefined ? option.dataset.name
+      : `${option.dataset.name} · ${n.toLocaleString()}`;
+  }
+}
+
 function ncQuery() {
   const p = new URLSearchParams({ limit: String(NC_PAGE), offset: String(filters.nOffset) });
   for (const [key, value] of ncFilters()) p.append(key, value);
@@ -843,6 +879,7 @@ async function refresh() {
     $("#kpi-pass").textContent = total ? (((total - (failed.total || 0)) / total) * 100).toFixed(1) + "%" : "—";
     $("#kpi-ncs").textContent = stillOpen && stillOpen.total !== undefined ? stillOpen.total.toLocaleString() : "—";
     $("#kpi-specs").textContent = (facets.specs_total || 0).toLocaleString();
+    labelNcScopes(await countNcScopes().catch(() => null));
 
     await loadSeries().catch(() => { series = []; });
     writeUrl();

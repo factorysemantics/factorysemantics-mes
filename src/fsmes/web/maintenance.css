@@ -115,3 +115,11 @@
   font-size: var(--fs-base);
 }
 .waiting-group > p { margin: 0 0 var(--s2); }
+
+/* This page's boxes that open under a row - who takes a job, why it waits,
+   closing a repair order - are forms, not errors. The station's .reason box
+   (station.css, loaded here for the queue) is outlined in --down because a
+   machine stopping is what opens it; here that red read as something gone
+   wrong (the manager's word in Scott's name, 2026-11-28). The accent
+   outline is the one Quality's disposition form already uses. */
+.reason { border-color: var(--accent); }
