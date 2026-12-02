@@ -176,7 +176,7 @@ def test_what_it_refuses_is_a_code_in_use_and_what_it_takes_is_a_machine_with_no
     # The form is fresh, so its parent is the page's own "no parent"; nothing chose one.
     assert "#eq-parent" not in loose
     assert "does not refuse a machine with no place" in said
-    assert "machine under a machine cannot even be asked" in said
+    assert "parent list now holds the machines too" in said
     assert "will not pick a budget" in said
 
 
