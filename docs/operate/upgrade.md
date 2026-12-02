@@ -10,6 +10,13 @@ carries an **Honesty** section for anything that changed what a number
 before upgrading a plant that anyone reads numbers off, because a number that
 changes meaning without anyone noticing is worse than one that breaks.
 
+**On Windows, stop the plant before you upgrade.** pip cannot replace
+`fsmes.exe` while a running plant holds it open; the upgrade ends in
+`[WinError 32]` (the file is being used by another process) and the old
+version stays. Stop it first — `fsmes demo bottling stop` for the demo,
+`fsmes plant <name> stop` for a plant of your own — then upgrade and start
+it again.
+
 ## 0.5.0 to 0.6.0
 
 **Four migrations** — 0.5.0's head was `c8e2f4a6d1b7`; 0.6.0's is
