@@ -287,7 +287,25 @@ def main() -> None:
     if code != 0:
         fail(f"{old} could not start {PLANT} a second time")
     until_it_answers()
-    pip("--upgrade", str(wheel))
+    upgrade = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade",
+                              str(wheel)], capture_output=True, **AS_WORDS)
+    if upgrade.returncode != 0:
+        # A release whose plant runs as `Scripts\fsmes.exe` holds that file
+        # open, and Windows will not let pip replace a running program: the
+        # upgrade has to wait for the old plant to stop. Said, then done the
+        # way a person would - stop it with the old install, upgrade again.
+        why = next((ln for ln in (upgrade.stdout + upgrade.stderr).splitlines()
+                    if "WinError" in ln or "being used" in ln), "pip failed")
+        say(f"  the upgrade over {old}'s running plant was refused: {why}")
+        code, _ = run([fsmes(), "demo", PLANT, "stop"], env, timeout=600)
+        if code != 0:
+            fail(f"{old}'s own stop exited {code} before the upgrade")
+        pip("--upgrade", "--force-reinstall", "--no-deps", str(wheel))
+        pip("--upgrade", str(wheel))
+        start_again, _ = run([fsmes(), "demo", PLANT, "--speed", args.speed], env)
+        if start_again != 0:
+            fail(f"the new install could not start {PLANT} on {old}'s home")
+        until_it_answers()
     new = version()
     say(f"  installed {new} from {wheel.name}")
     results: list[str] = []
