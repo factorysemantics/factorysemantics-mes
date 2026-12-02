@@ -9,7 +9,7 @@ the enterprise, which reads "cost center unknown". A step whose picker was
 never touched was saved as run on the whole company, and the row looked as
 if a machine had been chosen.
 
-So each step starts on "Choose a machine…", and the form says which step
+So each step starts on "Choose a machine — it sets the cost center…", and the form says which step
 still needs one rather than saving it. Asked on the shared demo plant;
 nothing is written.
 """
@@ -37,7 +37,7 @@ def test_a_step_starts_on_no_machine_and_is_not_saved_without_one(live_server):
 
             machine = form.get_by_label("Step 10 machine", exact=True)
             assert machine.input_value() == ""
-            assert machine.locator("option:checked").inner_text() == "Choose a machine…"
+            assert machine.locator("option:checked").inner_text() == "Choose a machine — it sets the cost center…"
             # The machines are all still there to pick.
             assert machine.locator("option").count() > 2
 

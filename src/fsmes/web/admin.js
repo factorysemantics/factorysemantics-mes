@@ -258,7 +258,7 @@ function addOperationRow(seq) {
      picker was never touched was saved as run on the whole company, and
      every row read as if a machine had been chosen (card
      routing-to-cost-centers, 2026-12-02). */
-  const none = el("option", null, "Choose a machine…");
+  const none = el("option", null, "Choose a machine — it sets the cost center…");
   none.value = "";
   machine.appendChild(none);
   for (const e of equipment) {
