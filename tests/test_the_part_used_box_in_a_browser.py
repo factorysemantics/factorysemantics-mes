@@ -37,8 +37,12 @@ def _held_back(route):
 
 
 def _open_complete(page, base, summary):
-    page.goto(f"{base}/dashboard/maintenance")
-    page.locator('[data-tab="work"]').click()
+    # Opened on the Work tab by its address, as a bookmark would. Clicking
+    # the tab straight after the page opened lost the click on a slow
+    # machine: the page had not wired its tabs yet (CI, 2026-11-29, four
+    # runs of five). From a blank page, so each open is a fresh load.
+    page.goto("about:blank")
+    page.goto(f"{base}/dashboard/maintenance#work", wait_until="load", timeout=30000)
     job = page.locator("#work-list li", has_text=summary)
     job.get_by_role("button", name="Complete…").click()
 
