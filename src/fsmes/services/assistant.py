@@ -89,6 +89,43 @@ GUIDES: list[dict] = [
              "body": "Your reading joins the chart here, plotted against the specification band."},
         ],
     },
+    # Scott, 2026-11-10 (complaint guide-adjust-control-limits): "could i
+    # setup an automated guide with the assistant to show a quality engineer
+    # how to adjust control limits?" The card of 2026-12-03 found the
+    # assistant said only that limits are not typed in, and named no screen.
+    {
+        "id": "control-limits",
+        "title": "Where control limits come from, and what moves them",
+        "when": (
+            "changing control limits, adjusting control limits, editing the limits on a "
+            "chart, where the control limits come from, recalculating limits, SPC limits"
+        ),
+        "needs": "quality.record",
+        "steps": [
+            {"page": "/dashboard/spc", "anchor": "spc-page",
+             "title": "Control limits are worked out, not typed in",
+             "body": (
+                 "Pick the characteristic at the top. Its limits are not typed in: they are drawn from the "
+                 "process's own readings, so they move when the process does - nobody "
+                 "edits them, which is what keeps a chart from being drawn to look fine."
+             )},
+            {"page": "/dashboard/spc", "anchor": "spc-explain-chart",
+             "title": "See how this chart drew its limits",
+             "body": (
+                 "Explain this chart opens it beside a chat that says where its centre line and "
+                 "limits came from. The rules that flag a point, and how many readings a chart "
+                 "needs, are set on Quality \u203a Configuration by whoever holds "
+                 "quality.define."
+             )},
+            {"page": "/dashboard/masterdata", "tab": "specs", "anchor": "masterdata-spec-table",
+             "title": "The tolerance is the specification's",
+             "body": (
+                 "The minimum and maximum a reading passes or fails against are not the "
+                 "control limits. They are kept here, one row per material and "
+                 "characteristic, and written by whoever defines master data."
+             )},
+        ],
+    },
     {
         "id": "find-instruction",
         "title": "Find the work instruction for a job",

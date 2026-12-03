@@ -34,6 +34,7 @@ PAGE_FILES = {
     "/dashboard/adjustments": "adjustments.html",
     "/dashboard/trace": "trace.html",
     "/dashboard/gauges/studies": "gage-studies.html",
+    "/dashboard/spc": "spc.html",
     # One file serves every workspace's Configuration page and reads the
     # workspace out of its own address, so the authored step names the
     # template and the proposal fills it in.
