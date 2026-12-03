@@ -143,6 +143,12 @@
 
     <section class="panel span-2">
       <h2>Inspection history <span id="h-count" class="muted count">—</span></h2>
+      <!-- The Gauge column below is filled from the Floor's Quality check,
+           and this screen did not say so (complaint gauges-and-gage-rr; card
+           2026-12-03: "only appears on the Floor page, not on Quality"). -->
+      <p class="muted small" data-assist="history-where-recorded">A reading, and the gauge
+        that took it, is recorded on <a href="/dashboard#form-quality">Floor › Quality check</a>;
+        a reading with no gauge shows “not recorded” below.</p>
       <div class="filter-bar" data-assist="history-filters">
         <select id="h-material" aria-label="Material"><option value="">Any material</option></select>
         <select id="h-char" aria-label="Characteristic"><option value="">Any characteristic</option></select>
