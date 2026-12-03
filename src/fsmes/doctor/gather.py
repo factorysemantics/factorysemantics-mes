@@ -608,8 +608,25 @@ def report(home: Path | None = None, only: str | None = None) -> Report:
 
     The fleet file is pointed at the way `standalone.status` points at it -
     the environment variable every other command reads - so `doctor` and
-    `fsmes demo <plant> status` are looking at the same fleet.
+    `fsmes demo <plant> status` are looking at the same fleet. The variable,
+    and the table cached from it, are put back as they were on the way out:
+    left set, they handed whatever ran next in this process the doctor's
+    fleet (manager, comms 2026-12 line 79).
     """
+    from fsmes import plant as plants
+
+    before = os.environ.get(plants.REGISTRY_ENV)
+    try:
+        return _report(home, only)
+    finally:
+        if before is None:
+            os.environ.pop(plants.REGISTRY_ENV, None)
+        else:
+            os.environ[plants.REGISTRY_ENV] = before
+        plants.environment.cache_clear()
+
+
+def _report(home: Path | None, only: str | None) -> Report:
     from fsmes import plant as plants
     from fsmes import standalone
     from fsmes.doctor import leak, scrub
