@@ -157,18 +157,40 @@ SCREEN_PROBE = """() => {
     const txt = el => (el.innerText || el.value || el.getAttribute('aria-label')
                        || el.getAttribute('title') || '').trim().replace(/\\s+/g, ' ').slice(0, 60);
     const label = el => { const id = el.id && document.querySelector(`label[for="${el.id}"]`);
+        const around = el.closest('label');
         return (id && id.innerText.trim()) || el.getAttribute('aria-label')
-               || el.getAttribute('placeholder') || el.name || el.type || ''; };
+               || el.getAttribute('placeholder')
+               || (around && around.innerText.trim().replace(/\\s+/g, ' ').slice(0, 60))
+               || el.name || el.type || ''; };
     const pick = (sel, f) => [...document.querySelectorAll(sel)].filter(seen).map(f).filter(Boolean);
     return {
         headings: pick('h1,h2,h3', txt).slice(0, 15),
         buttons: [...new Set(pick('button,[role=button],input[type=submit]', txt))].slice(0, 40),
         links: [...new Set(pick('a[href]', txt))].slice(0, 50),
-        fields: pick('input:not([type=hidden]):not([type=submit]),textarea,select',
-                     el => `${label(el)} [${el.tagName.toLowerCase()}${el.type ? ':' + el.type : ''}]`
-                           + (el.tagName === 'SELECT'
-                              ? ' options: ' + [...el.options].map(o => o.text.trim()).slice(0, 12).join(' | ')
-                              : (el.value ? ` = ${String(el.value).slice(0, 40)}` : ''))).slice(0, 30),
+        // Boxes to tick are listed apart, by the label they sit in. On Setup >
+        // Admin the role form's capability boxes, each read as "checkbox",
+        // used up the field list before the routing form began, and the
+        // walker could not find "Step 10 machine" (card routing-to-cost-centers,
+        // 2026-12-03). A drop-down offering the same as the one before it
+        // says so, rather than listing them again: each person's role
+        // picker had done the same.
+        choices: pick('input[type=checkbox],input[type=radio]',
+                      el => `${label(el).slice(0, 30)} [${el.checked ? 'x' : ' '}]`).slice(0, 30),
+        fields: (() => {
+            const typed = 'input:not([type=hidden]):not([type=submit])'
+                          + ':not([type=checkbox]):not([type=radio]),textarea,select';
+            let before = null;
+            return pick(typed, el => {
+                const kind = el.tagName.toLowerCase() + (el.type ? ':' + el.type : '');
+                const head = `${label(el)} [${kind}]`;
+                if (el.tagName !== 'SELECT')
+                    return head + (el.value ? ` = ${String(el.value).slice(0, 40)}` : '');
+                const offers = [...el.options].map(o => o.text.trim()).slice(0, 12).join(' | ');
+                const said = offers === before ? 'as above' : offers;
+                before = offers;
+                return `${head} options: ${said}`;
+            }).slice(0, 60);
+        })(),
         text: (document.body ? document.body.innerText : '').replace(/\\n{2,}/g, '\\n').slice(0, 2500),
     };
 }"""
@@ -275,7 +297,7 @@ class PlaywrightDriver:
         lines = [f"Page: {urlparse(self.page.url).path} - {await self.page.title()}"]
         if new_downloads:
             lines.append("A file downloaded: " + ", ".join(new_downloads))
-        for key in ("headings", "buttons", "links", "fields"):
+        for key in ("headings", "buttons", "links", "fields", "choices"):
             if screen.get(key):
                 lines.append(f"{key.title()} ({len(screen[key])}): " + " | ".join(screen[key]))
         lines += ["Text on the screen:", screen.get("text", "")]
