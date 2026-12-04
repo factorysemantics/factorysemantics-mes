@@ -33,6 +33,13 @@
     <section class="panel span-2">
       <h2>This plant</h2>
       <div id="plant-facts" class="facts"></div>
+      <p class="muted small" data-assist="ops-where-opc-is-set">The OPC UA endpoint and the tag map
+        are the plant's own settings, <code>MES_OPC_ENDPOINT</code> and
+        <code>MES_TAG_MAP_FILE</code> in its <code>.env</code> or plant pack, and are not changed on
+        a screen. To bring in another OPC UA server, set those two, then see what it serves with
+        <code>fsmes opc-browse</code> and prove the map with <code>fsmes opc-verify</code>. The
+        steps are in the how-to "Connecting read-only to an OPC UA server",
+        <code>docs/operate/opc-readonly.md</code>.</p>
     </section>
 
     <section class="panel span-2">
