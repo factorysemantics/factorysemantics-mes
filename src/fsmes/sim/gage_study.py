@@ -121,8 +121,8 @@ def production_checks(case: Case, seed: int = 7) -> list[float]:
 
 
 class Refused(RuntimeError):
-    """The plant said no, and the run stops there: a half-made study is worse
-    than none."""
+    """The plant said no, and this case stops there: a half-made study is
+    worse than none. The other cases of the same run still load."""
 
 
 def _ok(response, what: str):
@@ -150,10 +150,16 @@ def run(client, case: Case, *, seed: int = 7, today: date | None = None) -> dict
                       "written. Its pack switches them on with `[modules] "
                       "gauge_studies = true` (or MES_MODULES=all,gauge_studies).")
     gauges = _ok(client.get(f"/quality/gauges?q={case.gauge}"), "read the gauge register")
-    if not any(g["code"] == case.gauge for g in gauges["gauges"]):
+    held = next((g for g in gauges["gauges"] if g["code"] == case.gauge), None)
+    if held is None:
         _ok(client.post("/quality/gauges", json={
             "code": case.gauge, "name": case.gauge_name, "kind": case.gauge_kind,
             "interval_days": 365, "resolution": case.resolution}), f"register {case.gauge}")
+    # The case's gauge is the simulator's own, named in its own file. One that
+    # is on the register but was never calibrated is a run that died between
+    # the two writes (the lab, 2026-12-04 05:05); it gets the calibration it
+    # would have had. A gauge with any calibration history is left as it is.
+    if held is None or held.get("never_calibrated"):
         _ok(client.post(f"/quality/gauges/{case.gauge}/calibrate", json={
             "result": "pass", "performed_by": "metrology lab",
             "performed_on": (today - timedelta(days=30)).isoformat(),
@@ -197,6 +203,43 @@ def run(client, case: Case, *, seed: int = 7, today: date | None = None) -> dict
                  "ask gauge or process")
     return {"case": case.name, "study": study, "gauge_or_process": answer,
             "expected": case.expect}
+
+
+def run_all(client, cases: dict[str, Case], names: list[str], *, seed: int = 7,
+            say=print) -> int:
+    """Make each named case in turn and say how each came out; return how many
+    did not come to their answer key.
+
+    One case that is refused, or whose write is lost on the way (the plant
+    busy, the client giving up waiting), is reported for that case and the
+    next case still loads: the cases are independent, and one lost write
+    must not cost the others."""
+    import httpx
+
+    failed = 0
+    for name in names:
+        try:
+            outcome = run(client, cases[name], seed=seed)
+        except Refused as exc:
+            say(f"{name}: refused - {exc}")
+            failed += 1
+            continue
+        except httpx.HTTPError as exc:
+            try:
+                where = f"{exc.request.method} {exc.request.url.path}: "
+            except RuntimeError:  # an error raised with no request attached
+                where = ""
+            say(f"{name}: not made - {where}the plant did not answer "
+                f"({type(exc).__name__}). Run the same command again; a gauge "
+                "left uncalibrated is calibrated on the rerun.")
+            failed += 1
+            continue
+        wrong = matches_key(outcome)
+        failed += bool(wrong)
+        say(f"{name}: {outcome['study']['code']} - {outcome['study']['verdict'] or 'not judged'}")
+        say(f"    gauge or process: {outcome['gauge_or_process']['verdict']}")
+        say("    matches its answer key" if not wrong else "    AGAINST THE KEY: " + "; ".join(wrong))
+    return failed
 
 
 def matches_key(outcome: dict) -> list[str]:
