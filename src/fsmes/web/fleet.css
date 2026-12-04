@@ -77,4 +77,3 @@ tr.nodes .node .why { display: inline; margin-left: 8px; }
    assumes they mean. */
 .pill.replay { color: var(--idle); border-color: var(--idle); }
 
-a { color: var(--accent); }
