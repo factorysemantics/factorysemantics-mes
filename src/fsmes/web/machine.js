@@ -86,6 +86,16 @@ function valueText(t) {
   return String(t.value);
 }
 
+/* Where this machine's list of tags came from, in words. "(from manifest)"
+   left a walker unsure whether tags come from the machine or from a file
+   (complaint set-up-tags-in-ui, card 2026-12-03). The three are the sources
+   services/tags.py reads, most authoritative first. */
+const TAG_SOURCE = {
+  manifest: "listed in the plant's tag manifest, with units and limits",
+  "tag map": "listed in the plant's tag map",
+  history: "only what it has published; no tag map names this machine",
+};
+
 function renderTags(snap) {
   snapshot = snap;
   const byName = Object.fromEntries(snap.tags.map((t) => [t.tag, t]));
@@ -125,7 +135,7 @@ function renderTags(snap) {
     });
     body.append(tr);
   }
-  $("#tag-count").textContent = `— ${rows.length} of ${snap.tags.length} (from ${snap.source})`;
+  $("#tag-count").textContent = `— ${rows.length} of ${snap.tags.length}, ${TAG_SOURCE[snap.source] || `from ${snap.source}`}`;
 
   const alarmTag = snap.tags.find((t) => t.kind === "alarm" || t.tag === "AlarmWord");
   const list = $("#alarms");
