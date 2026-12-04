@@ -53,6 +53,14 @@
         <label class="pick"><input id="only-stale" type="checkbox"> stale only</label>
         <label class="pick"><input id="only-writable" type="checkbox"> writable only</label>
       </div>
+      <!-- Nothing here adds a tag, and the screen did not say where they are
+           added (complaint set-up-tags-in-ui; card 2026-12-03: "Or a note
+           saying where tags get defined"). -->
+      <p class="muted small" data-assist="tags-where-defined">Tags are not added on this screen. A
+        machine's tags come from the plant's tag map, drafted from Engineering's tag worksheet with
+        <code>fsmes make-tag-map</code>; which map this plant reads is on
+        <a href="/dashboard/ops">Setup › Ops</a>. A tag the map names shows here once its machine
+        publishes it.</p>
       <p class="muted small">Click a tag to trend it on its machine's page. A setpoint's bounds are the
         limits any write - human or agent - must stay inside; nothing writes them yet.</p>
       <div class="table-wrap"><table id="tags-table" class="row-select">
