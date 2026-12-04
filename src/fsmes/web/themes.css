@@ -114,3 +114,11 @@
 }
 .theme-pick:hover { color: var(--text); }
 .theme-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* A link in running text, on every screen. Without this a plain <a> kept the
+   browser's own blue, which is dark blue on three of the four grounds here
+   and barely readable (the steward's look at the notes from pull requests
+   370-374, 2026-12-04). Here rather than in styles.css because this is the
+   one sheet every screen loads, the fleet console included. A link with its
+   own class (a.obj, a.ghost, a chip) still draws as that class says. */
+a { color: var(--accent); }

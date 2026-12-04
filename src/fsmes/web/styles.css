@@ -150,7 +150,8 @@ header {
 .shadow-bar strong,
 .replay-bar strong { letter-spacing: 0.04em; text-transform: uppercase; font-size: var(--fs-xs); }
 .shadow-bar .shadow-how { margin-left: auto; color: var(--accent); }
-.brand { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+.brand { font-size: 18px; font-weight: 700; letter-spacing: -0.3px;
+         color: var(--text); text-decoration: none; }
 .brand span { color: var(--accent); }
 /* Which plant this is. Beside the brand rather than off in a corner: two
    plants open in two tabs look identical until this is the first thing
