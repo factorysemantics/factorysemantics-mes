@@ -42,6 +42,13 @@ dependencies = [
     "sqlalchemy>=2.0",
     "typer>=0.12",
     "fastapi>=0.115",
+    # Not imported by this code: fastapi brings it. Limited here because
+    # opentelemetry-api 1.46.0 (PyPI, 2026-12-04) changed get_logger() and
+    # fastapi 0.165.1 then answers every request with a 500 - which is what a
+    # fresh `pip install factorysemantics-mes` got that afternoon. Lift the
+    # limit when a fastapi release works with 1.46; the scheduled
+    # "released package" workflow is what says so.
+    "opentelemetry-api<1.46",
     "uvicorn[standard]>=0.30",
     "alembic>=1.13",
     "pydantic-settings>=2.4",

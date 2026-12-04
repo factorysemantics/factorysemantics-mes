@@ -1,0 +1,32 @@
+name: Released package
+
+# What a stranger gets today from `pip install factorysemantics-mes`.
+#
+# CI proves the wheel built from a commit. Nothing proved the wheel already
+# on PyPI still works once the libraries under it move: on 2026-12-04
+# opentelemetry-api 1.46.0 came out, fastapi 0.165.1 broke on it, and every
+# fresh install of 0.6.0 answered each request with a 500. It was seen only
+# because a pull request happened to run CI that afternoon. This asks every
+# hour, with no lock file, exactly as pip would for a new user.
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  released-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Fetch the release that is on PyPI now, and nothing else
+        run: python -m pip download --no-deps --only-binary :all: --dest dist factorysemantics-mes
+      - name: The released wheel runs the demo with today's libraries
+        run: .github/scripts/demo_from_wheel.sh "$(ls dist/*.whl)"
