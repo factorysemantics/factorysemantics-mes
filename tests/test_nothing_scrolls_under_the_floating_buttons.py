@@ -81,12 +81,21 @@ def _px(block: str, prop: str) -> int:
 
 
 @pytest.mark.parametrize(("sheet", "launcher"), [("assist.css", "assist-launch"), ("design.css", "design-launch")])
-def test_a_page_with_a_launcher_keeps_a_strip_on_its_right_wider_than_the_chip(sheet, launcher):
-    css = (WEB / sheet).read_text(encoding="utf-8")
-    strip = _px(_rule(css, f"body:has(> .{launcher})"), "padding-right")
-    chip = _rule(css, f"body > .{launcher}")
+def test_a_page_keeps_a_strip_on_its_right_wider_than_the_launcher_chip(sheet, launcher):
+    """The strip is kept from the first paint, not when a launcher arrives:
+    the launchers are added after the page is drawn, and a strip that came
+    with them moved the page under the reader (the Quality search box)."""
+    strip = re.search(r"@media screen\s*\{\s*body\s*\{([^}]*)\}", (WEB / "assist.css").read_text(encoding="utf-8"))
+    assert strip, "assist.css keeps no strip from the first paint"
+    chip = _rule((WEB / sheet).read_text(encoding="utf-8"), f"body > .{launcher}")
     assert "font-size: 0" in chip, "the launcher is not tucked into a chip"
-    assert strip >= _px(chip, "right") + _px(chip, "min-width") + 8
+    assert _px(strip.group(1), "padding-right") >= _px(chip, "right") + _px(chip, "min-width") + 8
+
+
+def test_every_page_with_the_design_button_has_the_strip_too():
+    pages = [p.name for p in WEB.glob("*.html") if "/static/design.css" in p.read_text(encoding="utf-8")]
+    assert pages
+    assert [p for p in pages if "/static/assist.css" not in (WEB / p).read_text(encoding="utf-8")] == []
 
 
 @pytest.mark.slow

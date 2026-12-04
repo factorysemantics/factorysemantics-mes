@@ -30,9 +30,13 @@ body:has(> .assist-launch) { padding-bottom: 72px; }
    page that shows them keeps a strip on its right for the chips, so nothing
    the page says can scroll under them. A chip opens to its full label under
    the pointer or the keyboard, where covering is what was asked for.
-   Strip: 12 from the edge + 40 chip + 12 clear. Only the page's own
-   launcher - the panel reuses the class for its in-line buttons. */
-body:has(> .assist-launch) { padding-right: 64px; }
+   Strip: 12 from the edge + 40 chip + 12 clear, for Design's chip too.
+   Kept from the first paint, not when a launcher arrives: they are added
+   after the page is drawn, and a page that moves under the reader's eye
+   is its own fault (the Quality search box, 2026-12-04). The chip rules
+   are for the page's own launcher only - the panel reuses the class for
+   its in-line buttons. */
+@media screen { body { padding-right: 64px; } }
 body > .assist-launch {
   right: 12px; height: 40px; min-width: 40px; padding: 0; gap: 0;
   justify-content: center; font-size: 0; white-space: nowrap;

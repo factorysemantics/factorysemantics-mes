@@ -14,9 +14,8 @@
    (assist.css says why): 66 + 38 tall + 12 clear. */
 html:has(body > .design-launch) { scroll-padding-bottom: 116px; }
 body:has(> .design-launch) { padding-bottom: 116px; }
-/* Tucked into a chip over the Assistant's, in the same right-hand strip
-   (assist.css says why): 12 from the edge + 40 + 12 clear. */
-body:has(> .design-launch) { padding-right: 64px; }
+/* Tucked into a chip over the Assistant's, in the right-hand strip that
+   assist.css keeps for both (it says why). */
 body > .design-launch {
   right: 12px; height: 40px; min-width: 40px; padding: 0;
   display: flex; align-items: center; justify-content: center;
