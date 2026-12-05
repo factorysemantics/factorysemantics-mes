@@ -23,6 +23,30 @@
 html:has(body > .assist-launch) { scroll-padding-bottom: 72px; }
 body:has(> .assist-launch) { padding-bottom: 72px; }
 
+/* Room at the end was not enough: mid-scroll the two launchers still sat on
+   whatever passed under the corner - a machine's Tags note and its Age
+   column, Quality's "Export non-conformances", Setup > Ops's Created column
+   (steward's walk, 2026-12-04). So they tuck away into round chips and every
+   page that shows them keeps a strip on its right for the chips, so nothing
+   the page says can scroll under them. A chip opens to its full label under
+   the pointer or the keyboard, where covering is what was asked for.
+   Strip: 12 from the edge + 40 chip + 12 clear, for Design's chip too.
+   Kept from the first paint, not when a launcher arrives: they are added
+   after the page is drawn, and a page that moves under the reader's eye
+   is its own fault (the Quality search box, 2026-12-04). The chip rules
+   are for the page's own launcher only - the panel reuses the class for
+   its in-line buttons. */
+@media screen { body { padding-right: 64px; } }
+body > .assist-launch {
+  right: 12px; height: 40px; min-width: 40px; padding: 0; gap: 0;
+  justify-content: center; font-size: 0; white-space: nowrap;
+}
+body > .assist-launch::before { content: "?"; font-size: 19px; font-weight: 700; }
+body > .assist-launch:hover, body > .assist-launch:focus-visible {
+  font-size: 14px; padding: 0 16px;
+}
+body > .assist-launch:hover::before, body > .assist-launch:focus-visible::before { content: none; }
+
 .assist-panel {
   position: fixed; right: 18px; bottom: 18px; z-index: 41;
   width: min(380px, calc(100vw - 36px));
