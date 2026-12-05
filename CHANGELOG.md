@@ -72,6 +72,11 @@ goes under Honesty with a migration line, so plant people can find it.
 - **`fsmes sim-gage-study` survives one lost write**: a refused or lost call
   is reported for its own case and the other cases still load, and a rerun
   calibrates a gauge an earlier run left registered and uncalibrated.
+- **The floating Design and Assistant buttons no longer sit on what a page
+  says.** They tuck into two small round chips at the right edge and open to
+  their labels under the pointer or on keyboard focus, and every dashboard
+  page keeps a narrow strip for them, so nothing scrolls underneath. Tried
+  at 1280 wide; phone width is not part of this.
 
 ### Added
 
