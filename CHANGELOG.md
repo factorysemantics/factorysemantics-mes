@@ -10,8 +10,19 @@ goes under Honesty with a migration line, so plant people can find it.
 
 ## [Unreleased]
 
+## [0.6.1] — 2026-12-04
+
 ### Fixed
 
+- **A fresh install loads its pages again.** On 2026-12-04 a library under
+  the web server (`opentelemetry-api` 1.46.0) came out and the newest
+  `fastapi` (0.165.1) stopped working with it: every request to a freshly
+  installed 0.6.0 answered 500, so no page loaded.
+  An install made before that day, and one made from the lock file, was
+  not affected. The package now asks for `opentelemetry-api` below 1.46;
+  the limit comes off when `fastapi` works with it. A new scheduled check
+  installs the release that is on PyPI every hour, with no lock file, and
+  runs the demo, so the next break of this kind is seen the hour it lands.
 - **`fsmes demo <plant>` on Windows no longer stops on "[Errno 13] Permission
   denied" for a hidden fleet file.** Windows will not recreate a file marked
   hidden, and the demo rewrote `fleet.toml` on every start. It now writes the
@@ -49,6 +60,33 @@ goes under Honesty with a migration line, so plant people can find it.
   point at whatever holds those numbers now. A recorded process counts as
   the plant's only if it started before its pid file was written, so status
   no longer reports it and stop no longer ends it.
+
+- **A link in a sentence can be read on every theme.** Links in the notes
+  on the dashboard pages were the browser's dark blue on a dark page; one
+  rule now colours them on every screen and every theme.
+- **A new routing step starts on no machine, and is not saved without one**;
+  a tab clicked before its page has finished loading still opens; seven
+  small screen fixes (labels, empty lists, a box's name).
+- **`fsmes doctor` leaves the environment as it found it**, and the upgrade
+  notes say to stop a plant on Windows before upgrading.
+- **`fsmes sim-gage-study` survives one lost write**: a refused or lost call
+  is reported for its own case and the other cases still load, and a rerun
+  calibrates a gauge an earlier run left registered and uncalibrated.
+- **The floating Design and Assistant buttons no longer sit on what a page
+  says.** They tuck into two small round chips at the right edge and open to
+  their labels under the pointer or on keyboard focus, and every dashboard
+  page keeps a narrow strip for them, so nothing scrolls underneath. Tried
+  at 1280 wide; phone width is not part of this.
+
+### Added
+
+- **Sentences that say where a thing is set.** Add someone says where a
+  person's shift comes from; Quality says where a reading and its gauge are
+  recorded; Tags and a machine's tag list say where tags are defined; Setup
+  › Ops says where the OPC UA server is set and how to connect another.
+  These point to the place; they do not add a form.
+- **The assistant walks a quality engineer through control limits**: asked
+  how to adjust them, it answers with the steps on the SPC screen.
 
 ## [0.6.0] — 2026-11-28
 
@@ -5793,7 +5831,8 @@ number in it comes from a simulated plant.
   MES was not watching. Unlabelled downtime is reported as unlabelled. These
   are the house rules and they are tested.
 
-[Unreleased]: https://github.com/factorysemantics/factorysemantics-mes/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/factorysemantics/factorysemantics-mes/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/factorysemantics/factorysemantics-mes/releases/tag/v0.6.1
 [0.6.0]: https://github.com/factorysemantics/factorysemantics-mes/releases/tag/v0.6.0
 [0.5.0]: https://github.com/factorysemantics/factorysemantics-mes/releases/tag/v0.5.0
 [0.4.2]: https://github.com/factorysemantics/factorysemantics-mes/releases/tag/v0.4.2
