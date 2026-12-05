@@ -244,7 +244,13 @@ def main() -> None:
 
     say("== 1. the release before this one, into this Python ==")
     pip("--upgrade", "pip")
-    pip(f"factorysemantics-mes=={args.previous}" if args.previous else "factorysemantics-mes")
+    # The old release is installed with the one library limit it was released
+    # without: since 2026-12-04 (opentelemetry-api 1.46.0) every release on
+    # PyPI before 0.6.1 answers each request with a 500 when installed fresh,
+    # and its plant would never come up. A person who installed it before
+    # that day has what this installs. Lift with the limit in pyproject.toml.
+    pip(f"factorysemantics-mes=={args.previous}" if args.previous else "factorysemantics-mes",
+        "opentelemetry-api<1.46")
     old = version()
     say(f"  installed {old} from PyPI")
     code, _ = run([fsmes(), "demo", PLANT, "--speed", args.speed], env)
