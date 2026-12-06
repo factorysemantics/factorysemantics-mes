@@ -77,6 +77,9 @@ goes under Honesty with a migration line, so plant people can find it.
   their labels under the pointer or on keyboard focus, and every dashboard
   page keeps a narrow strip for them, so nothing scrolls underneath. Tried
   at 1280 wide; phone width is not part of this.
+- **Setup › Admin: the routing list's material filter is named "Show
+  routings for material"**, so it is not taken for the Material box of the
+  form that adds a routing.
 
 ### Added
 
