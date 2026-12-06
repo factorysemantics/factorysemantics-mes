@@ -115,7 +115,10 @@
         through the plant. Operations run in sequence, each on a named machine.</p>
       <div class="filter-bar" data-assist="routing-filters">
         <input id="r-q" type="search" placeholder="Code or name" aria-label="Routing code or name">
-        <select id="r-material" aria-label="Material"><option value="">Any material</option></select>
+        <!-- Named apart from the form's own "Material" box below: sharing
+             one name, a walker's first pick for a new routing landed in
+             this filter (card routing-to-cost-centers, 2026-12-05 and -06). -->
+        <select id="r-material" aria-label="Show routings for material"><option value="">Any material</option></select>
       </div>
       <div class="table-wrap">
         <table id="routings" data-assist="routing-list">
