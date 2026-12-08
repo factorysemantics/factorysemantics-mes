@@ -80,6 +80,8 @@ goes under Honesty with a migration line, so plant people can find it.
 - **Setup › Admin: the routing list's material filter is named "Show
   routings for material"**, so it is not taken for the Material box of the
   form that adds a routing.
+- **A drafted work instruction sends the operator to "Book output"**, the
+  panel's real name on the operator screen; it said "Report production".
 
 ### Added
 
