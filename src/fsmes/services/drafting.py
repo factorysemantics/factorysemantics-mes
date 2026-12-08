@@ -135,7 +135,7 @@ def proposals(session: Session) -> list[dict]:
                 "routing": routing.code,
                 "material": routing.material.code,
                 "operations": steps,
-                "where_booked": "the Report production panel on the floor screen",
+                "where_booked": "the Book output panel on the floor screen",
                 "scrap_rule": (
                     "count scrap honestly; unrecorded scrap makes the yield "
                     "figure a lie"
