@@ -112,6 +112,12 @@
           <select name="spec" data-fill="specs" aria-label="Characteristic" data-assist="quality-spec"></select>
           <input name="value" type="number" step="any" placeholder="Measured" required data-assist="quality-value">
           <input name="equipment" list="machine-options" placeholder="Machine (optional)" aria-label="Machine the check was taken on" title="The machine this reading came from; leave empty if it is not tied to one" autocomplete="off" data-assist="quality-equipment">
+          <!-- The order the piece came from, offered once a machine is named:
+               the open orders on it that make this characteristic's material.
+               Until 2026-12-08 the form posted every check with no order, and
+               the history's Order column stayed empty for the Floor's checks. -->
+          <select name="order" aria-label="Order the check was taken on" data-assist="quality-order"
+                  title="The order this piece came from; name the machine first, or leave it at no order"></select>
           <input name="gauge" list="gauge-options" placeholder="Gauge (optional)" aria-label="Gauge that took the reading" title="The instrument this reading was taken with; leave empty and the check says not recorded" autocomplete="off" data-assist="quality-gauge">
           <datalist id="gauge-options"></datalist>
           <button data-assist="quality-submit">Record</button>

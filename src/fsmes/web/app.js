@@ -755,21 +755,34 @@ async function act(path, message, body) {
    whichever sorts first and says nothing - quantity against the wrong order,
    discovered at month end. The select defaults to that same first operation,
    so the honest path costs no extra clicks. */
-let reportOrdersTurn = 0;   /* typing and leaving the box can both ask; the last one draws */
-async function fillReportOrders() {
-  const turn = ++reportOrdersTurn;
-  const machine = $("#form-report [name=equipment]").value;
-  const select = $("#form-report [name=order]");
+/* The open orders on the machine a form names, as the options of that form's
+   Order list. Book output and the Quality check both ask; each form keeps its
+   own turn, because typing and leaving the box can both ask and the last one
+   draws. The Quality check offers only orders that make the characteristic's
+   material, and "no order" first, since its order is optional. */
+const orderTurns = new WeakMap();
+async function fillMachineOrders(form, { material = null, none = null } = {}) {
+  const turn = (orderTurns.get(form) || 0) + 1;
+  orderTurns.set(form, turn);
+  const machine = form.querySelector("[name=equipment]").value.trim();
+  const select = form.querySelector("[name=order]");
   const keep = select.value;
+  const noneOption = () => {
+    const option = el("option", null, none);
+    option.value = "";
+    return option;
+  };
   /* Emptied only when the answer is in: the Floor refreshes every two
      seconds, and clearing before the fetch left the list blank for the
      length of every round trip. */
-  if (!machine) { select.textContent = ""; return; }
+  if (!machine) { select.replaceChildren(...(none ? [noneOption()] : [])); return; }
   try {
     const queue = await api(`/workorders/dispatch?equipment=${encodeURIComponent(machine)}`);
-    if (turn !== reportOrdersTurn) return;
+    if (turn !== orderTurns.get(form)) return;
     select.textContent = "";
-    const open = queue.filter((entry) => entry.status !== "done");
+    if (none) select.appendChild(noneOption());
+    const open = queue.filter((entry) => entry.status !== "done"
+                                         && (!material || entry.material === material));
     for (const entry of open) {
       const option = el("option", null,
         `${entry.order} · op ${entry.seq} (${entry.operation})`);
@@ -779,13 +792,23 @@ async function fillReportOrders() {
     }
     if (keep && [...select.options].some((o) => o.value === keep)) select.value = keep;
     if (!open.length) {
-      select.appendChild(el("option", null, "no open order on this machine"));
-      select.options[0].value = "";
+      const said = material ? `no open ${material} order on this machine` : "no open order on this machine";
+      if (none) select.options[0].textContent = said;
+      else {
+        select.appendChild(el("option", null, said));
+        select.options[0].value = "";
+      }
     }
   } catch (err) {
     /* the machine dropdown still works; submit falls back to inference */
   }
 }
+
+const fillReportOrders = () => fillMachineOrders($("#form-report"));
+const fillQualityOrders = () => fillMachineOrders($("#form-quality"), {
+  material: String($("#form-quality [name=spec]").value || "").split("::")[0] || null,
+  none: "No order",
+});
 
 $("#form-report [name=equipment]").addEventListener("change", fillReportOrders);
 /* A datalist box fires `change` only when it loses focus, so a typed
@@ -795,6 +818,15 @@ $("#form-report [name=equipment]").addEventListener("change", fillReportOrders);
 $("#form-report [name=equipment]").addEventListener("input", (event) => {
   const typed = event.target.value;
   if ([...$("#machine-options").options].some((o) => o.value === typed)) fillReportOrders();
+});
+
+/* The Quality check's order list follows its machine and its characteristic,
+   the same way: on change, and as soon as a typed machine is one the plant has. */
+$("#form-quality [name=equipment]").addEventListener("change", fillQualityOrders);
+$("#form-quality [name=spec]").addEventListener("change", fillQualityOrders);
+$("#form-quality [name=equipment]").addEventListener("input", (event) => {
+  const typed = event.target.value;
+  if ([...$("#machine-options").options].some((o) => o.value === typed)) fillQualityOrders();
 });
 
 $("#form-report").addEventListener("submit", async (event) => {
@@ -881,11 +913,12 @@ $("#form-quality").addEventListener("submit", async (event) => {
   try {
     const result = await api("/quality/checks", {
       method: "POST",
-      body: { material, characteristic, value: Number(form.get("value")), order: null, equipment: equipment || null, gauge: gauge || null },
+      body: { material, characteristic, value: Number(form.get("value")), order: String(form.get("order") || "") || null, equipment: equipment || null, gauge: gauge || null },
     });
     const said = FS.checkSaid(result);
     toast(said.message, said.kind);
     event.target.reset();
+    fillQualityOrders();
     await refresh();
   } catch (error) {
     toast(error.message, "bad");
@@ -912,6 +945,7 @@ async function loadSpecs() {
   const options = specs.map((spec) => [`${spec.material}::${spec.characteristic}`,
                                        `${spec.material} ${spec.characteristic} [${spec.min_value}–${spec.max_value}]`]);
   fillSelect("specs", options);
+  fillQualityOrders();
   const note = $("#quality-scope");
   if (note) {
     note.textContent = (page.total || 0) > specs.length
