@@ -17,6 +17,21 @@ version stays. Stop it first — `fsmes demo bottling stop` for the demo,
 `fsmes plant <name> stop` for a plant of your own — then upgrade and start
 it again.
 
+## 0.6.0 to 0.6.1
+
+**No migration.** 0.6.1's database is 0.6.0's (`c8d3f1a6e902`); there is
+nothing to bring up to date and no number changed meaning.
+
+```bash
+py -m pip install --upgrade factorysemantics-mes  # or: pipx upgrade factorysemantics-mes
+fsmes --version                                   # 0.6.1
+```
+
+On Windows, stop the plant first (the note above). If you installed 0.6.0
+on or after 2026-12-04 and every page answers with an error, this upgrade
+is the fix: it was a library under the web server, not your plant or its
+data.
+
 ## 0.5.0 to 0.6.0
 
 **Four migrations** — 0.5.0's head was `c8e2f4a6d1b7`; 0.6.0's is
