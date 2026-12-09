@@ -21,6 +21,7 @@ from fsmes.domain import (
     MaintenancePlan,
     MaintenanceStatus,
     MaintenanceWindow,
+    Person,
     ProductionLog,
     TriggerKind,
 )
@@ -577,3 +578,54 @@ def open_on(session: Session, machines: list) -> dict[int, list[MaintenanceOrder
         if masterdata.machine_of(order.equipment).id in ids:
             found.setdefault(order.equipment_id, []).append(order)
     return found
+
+
+def people_names(session: Session) -> dict[str, str]:
+    """The register of people, code to name, read once for a whole response.
+
+    A supervisor reads names; the plant stores codes. Both travel on every
+    order so a screen can show the name and keep the code beside it, and so
+    that no screen has to fetch the register per row.
+    """
+    return dict(session.execute(select(Person.code, Person.name)).all())
+
+
+def order_out(session: Session, o: MaintenanceOrder, names: dict[str, str] | None = None) -> dict:
+    """One maintenance order as every door answers it: the API's list,
+    raise, start, complete and assign. Here, not in the router, since the
+    shape reads the machine, the place and who pays (structure report
+    2026-12-09, F4). `names` is `people_names`, read once per response."""
+    names = names if names is not None else {}
+    return {
+        "code": o.code, "equipment": o.equipment.code, "kind": o.kind.value,
+        # The machine the work is on, and how it reads: an order on heater
+        # band 2 is "Heater band 2, FORK1 Mold", and its machine is the mould.
+        "machine": masterdata.machine_of(o.equipment).code,
+        "on": masterdata.what_it_is(o.equipment),
+        # Who pays for the work, read now from the machine or part by the
+        # rule the 3D panel uses; nothing is stored on the order, no amount.
+        "pays": masterdata.who_pays(session, o.equipment),
+        "status": o.status.value, "summary": o.summary, "reason": o.reason,
+        "plan": o.plan.code if o.plan else None,
+        "raised_at": o.raised_at, "started_at": o.started_at,
+        "completed_at": o.completed_at, "performed_by": o.performed_by,
+        # The name beside the code, null when the plant holds nobody by that
+        # code - which is a finding and not a blank.
+        "performed_by_name": names.get(o.performed_by) if o.performed_by else None,
+        "findings": o.findings, "downtime_minutes": o.downtime_minutes,
+        "part_code": o.part_code, "part_qty": o.part_qty, "part_name": o.part_name,
+        "document": o.plan.document_code if o.plan else None,
+        "skill": o.skill_code, "priority": o.priority,
+        # What the job needs of the line. `needs_stop` is why an order can sit
+        # at `assigned` for a whole shift without anybody having ignored it,
+        # and a reader with only the status cannot tell that from a list
+        # nobody worked. `window` is null when nobody has said when.
+        "needs_stop": bool(o.needs_stop),
+        "window": o.window.value if o.window else None,
+        "assigned_to": o.assigned_to, "assigned_at": o.assigned_at,
+        "assigned_to_name": names.get(o.assigned_to) if o.assigned_to else None,
+        "assigned_by": o.assigned_by, "scheduled_for": o.scheduled_for,
+        # Null means it has not been through dispatch - a different fact from
+        # "nobody could take it", and a screen shows them differently.
+        "unassigned_reason": o.unassigned_reason,
+    }
