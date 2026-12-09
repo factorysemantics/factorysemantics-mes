@@ -11,9 +11,9 @@ from sqlalchemy import func, select
 from fsmes.api import export, paging
 from fsmes.api.deps import ActorDep, DbDep, UserDep, require
 from fsmes.config import get_settings
-from fsmes.domain import DispatchRule, MaintenanceOrder, Person
+from fsmes.domain import DispatchRule, MaintenanceOrder
 from fsmes.integrations.erp.base import parts_source
-from fsmes.services import auth, dispatch, maintenance, masterdata, spare_parts
+from fsmes.services import auth, dispatch, maintenance, spare_parts
 
 router = APIRouter()
 
@@ -136,53 +136,6 @@ class RuleChange(BaseModel):
     move: str | None = None
 
 
-def _names(db) -> dict[str, str]:
-    """The register of people, code to name, read once for a whole response.
-
-    A supervisor reads names; the plant stores codes. Both travel on every
-    order so a screen can show the name and keep the code beside it, and so
-    that no screen has to fetch the register per row.
-    """
-    return dict(db.execute(select(Person.code, Person.name)).all())
-
-
-def _order_out(db, o, names: dict[str, str] | None = None) -> dict:
-    names = names if names is not None else {}
-    return {
-        "code": o.code, "equipment": o.equipment.code, "kind": o.kind.value,
-        # The machine the work is on, and how it reads: an order on heater
-        # band 2 is "Heater band 2, FORK1 Mold", and its machine is the mould.
-        "machine": masterdata.machine_of(o.equipment).code,
-        "on": masterdata.what_it_is(o.equipment),
-        # Who pays for the work, read now from the machine or part by the
-        # rule the 3D panel uses; nothing is stored on the order, no amount.
-        "pays": masterdata.who_pays(db, o.equipment),
-        "status": o.status.value, "summary": o.summary, "reason": o.reason,
-        "plan": o.plan.code if o.plan else None,
-        "raised_at": o.raised_at, "started_at": o.started_at,
-        "completed_at": o.completed_at, "performed_by": o.performed_by,
-        # The name beside the code, null when the plant holds nobody by that
-        # code - which is a finding and not a blank.
-        "performed_by_name": names.get(o.performed_by) if o.performed_by else None,
-        "findings": o.findings, "downtime_minutes": o.downtime_minutes,
-        "part_code": o.part_code, "part_qty": o.part_qty, "part_name": o.part_name,
-        "document": o.plan.document_code if o.plan else None,
-        "skill": o.skill_code, "priority": o.priority,
-        # What the job needs of the line. `needs_stop` is why an order can sit
-        # at `assigned` for a whole shift without anybody having ignored it,
-        # and a reader with only the status cannot tell that from a list
-        # nobody worked. `window` is null when nobody has said when.
-        "needs_stop": bool(o.needs_stop),
-        "window": o.window.value if o.window else None,
-        "assigned_to": o.assigned_to, "assigned_at": o.assigned_at,
-        "assigned_to_name": names.get(o.assigned_to) if o.assigned_to else None,
-        "assigned_by": o.assigned_by, "scheduled_for": o.scheduled_for,
-        # Null means it has not been through dispatch - a different fact from
-        # "nobody could take it", and a screen shows them differently.
-        "unassigned_reason": o.unassigned_reason,
-    }
-
-
 @router.get("/due")
 def due(db: DbDep, include_soon: bool = True) -> dict:
     """Plans that have come due, worst first.
@@ -271,8 +224,8 @@ def orders(
                                                       MaintenanceOrder.raised_at), since, until)
     rows, total = maintenance.history(db, equipment, limit, status=status, kind=kind, q=q,
                                       offset=offset, narrow=narrow)
-    names = _names(db)
-    return paging.page([_order_out(db, o, names) for o in rows], total, limit, offset)
+    names = maintenance.people_names(db)
+    return paging.page([maintenance.order_out(db, o, names) for o in rows], total, limit, offset)
 
 
 #: The maintenance orders as a spreadsheet: one row per job.
@@ -331,13 +284,13 @@ def raise_due(db: DbDep, actor: ActorDep) -> dict:
     because a list full of duplicates is a list people learn to ignore.
     """
     raised = maintenance.raise_due(db, actor=actor)
-    names = _names(db)
-    return {"raised": [_order_out(db, o, names) for o in raised], "count": len(raised)}
+    names = maintenance.people_names(db)
+    return {"raised": [maintenance.order_out(db, o, names) for o in raised], "count": len(raised)}
 
 
 @router.post("/corrective", status_code=201, dependencies=[require("maintenance.perform")])
 def corrective(body: CorrectiveIn, db: DbDep, actor: ActorDep) -> dict:
-    return _order_out(db, maintenance.raise_corrective(
+    return maintenance.order_out(db, maintenance.raise_corrective(
         db, equipment_code=body.equipment, summary=body.summary,
         reason=body.reason, skill_code=body.skill, priority=body.priority,
         needs_stop=body.needs_stop, window=body.window,
@@ -367,9 +320,9 @@ def start(code: str, db: DbDep, actor: ActorDep, user: UserDep,
     then start it anyway.
     """
     held = auth.capabilities_for(db, user["role"])
-    return _order_out(db, maintenance.start(
+    return maintenance.order_out(db, maintenance.start(
         db, code, actor=actor, capabilities=held,
-        performed_by=body.performed_by if body else None), _names(db))
+        performed_by=body.performed_by if body else None), maintenance.people_names(db))
 
 
 @router.post("/orders/{code}/complete", dependencies=[require("maintenance.perform")])
@@ -377,10 +330,10 @@ def complete(code: str, body: CompleteIn, db: DbDep, actor: ActorDep,
              user: UserDep) -> dict:
     """Close the job and re-baseline its plan from the work actually done."""
     held = auth.capabilities_for(db, user["role"])
-    return _order_out(db, maintenance.complete(
+    return maintenance.order_out(db, maintenance.complete(
         db, code, findings=body.findings, downtime_minutes=body.downtime_minutes,
         performed_by=body.performed_by, capabilities=held,
-        part_code=body.part_code, part_qty=body.part_qty, actor=actor), _names(db))
+        part_code=body.part_code, part_qty=body.part_qty, actor=actor), maintenance.people_names(db))
 
 
 # ------------------------------------------------- the crew, and who gets what
@@ -420,8 +373,8 @@ def assign(code: str, body: AssignIn, db: DbDep, actor: ActorDep) -> dict:
     something the skills table does not.
     """
     when = datetime.fromisoformat(body.scheduled_for) if body.scheduled_for else None
-    return _order_out(db, dispatch.assign(db, code, body.person, actor=actor,
-                                          scheduled_for=when), _names(db))
+    return maintenance.order_out(db, dispatch.assign(db, code, body.person, actor=actor,
+                                          scheduled_for=when), maintenance.people_names(db))
 
 
 @router.get("/roster")
