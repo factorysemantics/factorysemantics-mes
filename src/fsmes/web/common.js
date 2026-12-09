@@ -608,12 +608,14 @@
   };
 
   /* Who pays, in the one wording every screen uses: "CC-MOULD01 · from
-     Moulding line FORK1", "CC-MOULD01 · its own", or "no cost center set"
-     when nobody up the tree has said. Takes what `services/masterdata.who_pays`
+     Moulding line FORK1", "CC-MOULD01 · its own", or "cost center unknown"
+     when nobody up the tree has said - Setup > Admin's words for it, so the
+     three screens do not say one thing three ways (structure report
+     2026-12-09, F3b). Takes what `services/masterdata.who_pays`
      sent (`cost_center`, `cost_center_from`); the 3D panel and the
      maintenance rows both call it, so they read the same. */
   FS.paysText = function paysText(pays) {
-    if (!pays || !pays.cost_center) return "no cost center set";
+    if (!pays || !pays.cost_center) return "cost center unknown";
     return pays.cost_center_from ? `${pays.cost_center} · from ${pays.cost_center_from}`
       : `${pays.cost_center} · its own`;
   };
