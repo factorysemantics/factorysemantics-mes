@@ -157,9 +157,7 @@ async function loadGauges() {
   const register = await api("/quality/gauges").catch(() => ({ gauges: [] }));
   const list = $("#q-gauge-options");
   if (!list) return;
-  list.replaceChildren(...(register.gauges || [])
-    .filter((g) => g.status !== "lost")
-    .map((g) => new Option(g.overdue ? `${g.name} — calibration overdue` : g.name, g.code)));
+  list.replaceChildren(...FS.gaugeOptions(register).map(([code, label]) => new Option(label, code)));
 }
 
 async function loadReasons() {
