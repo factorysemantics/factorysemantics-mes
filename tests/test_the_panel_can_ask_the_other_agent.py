@@ -132,7 +132,7 @@ def test_the_panel_offers_the_other_agent_and_sends_the_kind_it_says_it_will(
     try:
         switch = page.locator("#assist-kind")
         assert switch.count() == 1, "the panel offers no way to reach the other agent"
-        assert switch.inner_text() == "Ask the analyst"
+        assert switch.inner_text() == "Switch to the analyst"
 
         _say(page, "how did the line run?")
         _wait_for_bot_line(page, "kind=floor")

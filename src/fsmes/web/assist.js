@@ -110,7 +110,7 @@
       head.appendChild(b);
     }
     if (analysisOffered()) {
-      const swap = el("button", null, "Ask the analyst");
+      const swap = el("button", null, "Switch to the analyst");
       swap.id = "assist-kind";
       swap.addEventListener("click", switchKind);
       head.appendChild(swap);
@@ -208,7 +208,7 @@
   function renderKindButton() {
     const b = $("#assist-kind");
     if (!b) return;
-    b.textContent = kind === FLOOR ? "Ask the analyst" : "Back to the assistant";
+    b.textContent = kind === FLOOR ? "Switch to the analyst" : "Back to the assistant";
     b.title = kind === FLOOR
       ? "A second agent that holds every read tool and no write tool: it explores "
         + "and explains, and can change nothing. Starts a new conversation."
