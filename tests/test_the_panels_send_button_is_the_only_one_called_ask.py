@@ -30,4 +30,4 @@ def test_no_label_of_the_switch_starts_with_ask():
     labels = _switch_labels(source)
     for label in labels:
         assert not label.lower().startswith("ask"), label
-    assert labels[0] == labels[1], "the switch is drawn with one label and redrawn with another"
+    assert labels[0] == labels[1], "the switch is drawn with one label and drawn again with another"
