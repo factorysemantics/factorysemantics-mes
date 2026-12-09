@@ -82,6 +82,9 @@ goes under Honesty with a migration line, so plant people can find it.
   form that adds a routing.
 - **A drafted work instruction sends the operator to "Book output"**, the
   panel's real name on the operator screen; it said "Report production".
+- **A quality check taken on the Floor can say which order the piece came
+  from.** The Quality check box has an Order list beside the machine,
+  starting at "No order"; before, a check recorded there never carried one.
 
 ### Added
 
