@@ -318,6 +318,25 @@
 
   /* ---------- the part a repair used ---------- */
 
+  /* The gauge register as the options a screen offers, [code, label] each:
+     the one list the Floor's check, the station's check and the gauge-study
+     plan all draw from, so they cannot disagree about a gauge (structure
+     report 2026-12-09, F2). A lost gauge is not offered - nobody can read
+     with it. An out-of-service or overdue one is offered and named so: a
+     reading is recorded as it was taken, and the server's verdict on a
+     study already says the gauge was off the floor. `withCode` puts the
+     code in front of the name, for a list that is a pick, not a datalist. */
+  FS.gaugeOptions = function gaugeOptions(register, { withCode = false } = {}) {
+    return ((register && register.gauges) || [])
+      .filter((g) => g.status !== "lost")
+      .map((g) => {
+        const name = withCode ? `${g.code} — ${g.name}` : g.name;
+        const note = g.status === "out_of_service" ? "out of service"
+          : g.overdue ? "calibration overdue" : null;
+        return [g.code, note ? `${name} — ${note}` : name];
+      });
+  };
+
   /* The two fields a "complete job" form carries for the part a repair
      used, as the body's `part_code` and `part_qty`. Both blank sends
      nothing. A code with no count is sent as it is, so the MES says it

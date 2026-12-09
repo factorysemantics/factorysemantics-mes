@@ -152,7 +152,8 @@ async function loadStudy() {
 
 async function loadGauges() {
   const register = await api("/quality/gauges");
-  $("#plan-gauge").replaceChildren(...register.gauges.map((g) => new Option(`${g.code} — ${g.name}`, g.code)));
+  $("#plan-gauge").replaceChildren(...FS.gaugeOptions(register, { withCode: true })
+    .map(([code, label]) => new Option(label, code)));
 }
 
 function wire() {

@@ -961,9 +961,7 @@ async function loadSpecs() {
    check says not recorded. */
 async function loadGauges() {
   const register = await api("/quality/gauges").catch(() => ({ gauges: [] }));
-  fillOptions("gauge-options", (register.gauges || [])
-    .filter((g) => g.status !== "lost")
-    .map((g) => [g.code, g.overdue ? `${g.name} — calibration overdue` : g.name]));
+  fillOptions("gauge-options", FS.gaugeOptions(register));
 }
 
 /* ---------- boot ---------- */
