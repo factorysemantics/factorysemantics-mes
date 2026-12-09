@@ -1220,14 +1220,13 @@ async function loadMaintenance() {
     what.append(el("div", "muted small", `${o.summary || ""}${o.findings ? ` — ${o.findings}` : ""} · ${fmt.stamp(o.completed_at || o.started_at || o.raised_at)}`));
     li.append(what);
     if (FS.can("maintenance.perform") && o.status !== "done") {
-      const action = o.status === "due" ? "start" : "complete";
-      const btn = el("button", "ghost", action === "start" ? "Start" : "Complete");
+      const btn = el("button", "ghost", o.status === "due" ? "Start" : "Complete…");
       btn.type = "button";
       btn.addEventListener("click", async () => {
+        if (o.status !== "due") { openComplete(o.code); return; }
         try {
-          const body = action === "complete" ? { findings: window.prompt("What was found / done?") || null } : undefined;
-          await api(`/maintenance/orders/${o.code}/${action}`, { method: "POST", body });
-          FS.toast(`${o.code} ${action === "start" ? "started" : "complete"}`);
+          await api(`/maintenance/orders/${o.code}/start`, { method: "POST" });
+          FS.toast(`${o.code} started`);
           await loadMaintenance();
         } catch (err) { FS.toast(err.message, "bad"); }
       });
@@ -1235,6 +1234,41 @@ async function loadMaintenance() {
     }
     orderList.append(li);
   }
+}
+
+/* Completing a repair opens the same close form the Maintenance page and
+   the station screen have, Part used included (structure report 2026-12-09,
+   F1). It was a browser prompt for the findings only, so a repair closed
+   here recorded no part and the ERP booked none. */
+let completing = null;
+
+function openComplete(code) {
+  completing = code;
+  $("#maint-completing").textContent = code;
+  $("#maint-findings").value = "";
+  $("#maint-part-code").value = ""; $("#maint-part-qty").value = "";
+  FS.partPicker("#maint-part-code").open();
+  $("#maint-complete").classList.remove("hidden");
+  $("#maint-findings").focus();
+}
+
+function wireComplete() {
+  $("#maint-cancel").addEventListener("click", () => {
+    completing = null;
+    $("#maint-complete").classList.add("hidden");
+  });
+  $("#maint-confirm").addEventListener("click", async () => {
+    if (!completing) return;
+    try {
+      await api(`/maintenance/orders/${completing}/complete`, { method: "POST",
+        body: { findings: $("#maint-findings").value.trim() || null,
+                ...FS.partUsed("#maint-part-code", "#maint-part-qty") } });
+      FS.toast(`${completing} complete`);
+      completing = null;
+      $("#maint-complete").classList.add("hidden");
+      await loadMaintenance();
+    } catch (err) { FS.toast(err.message, "bad"); }
+  });
 }
 
 function wireCorrective() {
@@ -1319,6 +1353,7 @@ function onTab(name) {
   await FS.whoami().catch(() => {});
   FS.applyCapGates();
   wireCorrective();
+  wireComplete();
   openOnClick();
   /* ONE window control, in the page head, for every tab. Awaited before the
      first refresh: this plant's own window is what the first load should be

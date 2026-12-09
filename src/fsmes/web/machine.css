@@ -142,3 +142,15 @@
    allows it; where it does not, the refusal in its place names who may. */
 .stop-label-form { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s2); }
 .stop-label-form select { max-width: 100%; }
+
+/* Closing a repair order on the Maintenance tab: a form, framed in the
+   accent the Maintenance page gives its own close form (maintenance.css). */
+.close-form {
+  margin-top: var(--s3);
+  display: grid;
+  gap: var(--s2);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: var(--s3);
+}
+.close-form .field { display: grid; gap: 4px; }
