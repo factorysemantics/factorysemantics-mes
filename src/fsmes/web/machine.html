@@ -200,6 +200,28 @@
       <div class="panel">
         <h2>Work, newest first</h2>
         <ul id="maint-orders" class="queue"></ul>
+        <!-- The close form the Maintenance page and the station screen have:
+             what was found, and the part used, so a repair closed here books
+             its part to the ERP like one closed there. -->
+        <div id="maint-complete" class="close-form hidden">
+          <p class="small">Completing <span id="maint-completing" class="mono"></span></p>
+          <div class="field">
+            <label for="maint-findings">What was found / done?</label>
+            <input id="maint-findings" placeholder="e.g. seals replaced, no scoring on the shaft">
+          </div>
+          <div class="field">
+            <label for="maint-part-code">Part used (code, if any)</label>
+            <input id="maint-part-code" maxlength="40" placeholder="e.g. SP-HEATER-BAND">
+          </div>
+          <div class="field">
+            <label for="maint-part-qty">How many</label>
+            <input id="maint-part-qty" type="number" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="row">
+            <button id="maint-cancel" class="ghost" type="button">Back</button>
+            <button id="maint-confirm" type="button">Complete job</button>
+          </div>
+        </div>
       </div>
     </section>
 
