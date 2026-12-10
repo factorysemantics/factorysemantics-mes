@@ -50,7 +50,8 @@ class EquipmentChange(BaseModel):
 
 
 def _equipment_out(db: Session, eq: Equipment) -> EquipmentOut:
-    holder = masterdata.cost_center_holder(db, eq)
+    # The one who-pays rule (3D panel, maintenance orders), under this list's own key names.
+    pays = masterdata.who_pays(db, eq)
     return EquipmentOut(
         code=eq.code,
         name=eq.name,
@@ -58,8 +59,8 @@ def _equipment_out(db: Session, eq: Equipment) -> EquipmentOut:
         parent=eq.parent.code if eq.parent else None,
         ideal_cycle_seconds=eq.ideal_cycle_seconds,
         cost_center=eq.cost_center,
-        bills_to=holder.cost_center if holder is not None else None,
-        bills_from=holder.name if holder is not None and holder is not eq else None,
+        bills_to=pays["cost_center"],
+        bills_from=pays["cost_center_from"],
         x=eq.pos_x, y=eq.pos_y, z=eq.pos_z,
     )
 
