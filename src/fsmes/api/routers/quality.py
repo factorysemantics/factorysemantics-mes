@@ -591,24 +591,26 @@ def list_ncs(
 
     `status` is repeatable because "still open" is now three states, not one:
     a supervisor who takes a record under review must not watch it vanish out
-    of the list they are working.
+    of the list they are working. `by_status` counts every state under the
+    other filters, so a status filter can say how many each choice holds.
     """
     query = select(NonConformance).order_by(NonConformance.id.desc())
-    if status:
-        query = query.where(NonConformance.status.in_(status))
     if severity:
         query = query.where(NonConformance.severity.in_(severity))
     if q:
         like = f"%{q}%"
         query = query.where(NonConformance.code.ilike(like) | NonConformance.description.ilike(like))
     query = export.within(query, NonConformance.created_at, since, until)
+    by_status = quality.nc_counts_by_status(db, query)
+    if status:
+        query = query.where(NonConformance.status.in_(status))
     rows, total = paging.paginate(db, query, limit, offset)
     order_ids = {nc.work_order_id for nc in rows if nc.work_order_id}
     orders = {}
     if order_ids:
         orders = {wo.id: wo.code for wo in db.scalars(select(WorkOrder).where(WorkOrder.id.in_(order_ids)))}
     return paging.page([_nc_out(nc, orders.get(nc.work_order_id)) for nc in rows],
-                       total, limit, offset)
+                       total, limit, offset) | {"by_status": by_status}
 
 
 #: The non-conformances as a spreadsheet: one row per hold, its whole course.

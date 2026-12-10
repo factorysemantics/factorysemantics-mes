@@ -8,7 +8,7 @@ Decision record 0024 says why closing without a disposition is refused.
 
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from fsmes.db import utcnow
@@ -726,3 +726,13 @@ def close_nc(session: Session, code: str, actor: str = "system") -> NonConforman
         after={"status": "closed", "disposition": nc.disposition.value},
     )
     return nc
+
+
+def nc_counts_by_status(session: Session, query) -> dict[str, int]:
+    """How many non-conformances `query` holds in each state, every state
+    named, zeros included. The Quality page's status filter says how many each
+    choice holds under the other filters; it reads them here rather than
+    adding up a total per state itself (structure report 2026-12-09, F5)."""
+    sub = query.order_by(None).subquery()
+    counted = session.execute(select(sub.c.status, func.count()).group_by(sub.c.status))
+    return {state.value: 0 for state in NcStatus} | {NcStatus(state).value: n for state, n in counted}

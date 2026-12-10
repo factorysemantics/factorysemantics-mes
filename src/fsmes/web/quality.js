@@ -575,14 +575,19 @@ const STEP_WORDS = {
 /* The plant's severities, read once at boot for the review's grade. Empty
    when the plant has none of its own, and then no grade is offered. */
 let severityNames = {};
+/* The codes the product writes itself, from the same answer: offered in the
+   filter where the plant has no list of its own. */
+let builtInSeverities = [];
 
 /* "Find the worst ones first": the list narrowed to one of the plant's
-   severities. A plant with no list of its own still raises minor and major
-   (an SPC rule 1 is major), so those two are offered there. A word from the
+   severities. A plant with no list of its own still raises the codes the
+   product writes (an SPC rule 1 is major), so the server's `built_in` is
+   offered there. A word from the
    address bar that is not offered is kept, so a link still means what it said. */
 function fillSeverityFilter() {
   const select = $("#n-severity");
-  const words = Object.keys(severityNames).length ? severityNames : { major: "major", minor: "minor" };
+  const words = Object.keys(severityNames).length ? severityNames
+    : Object.fromEntries(builtInSeverities.map((code) => [code, code]));
   select.replaceChildren(new Option("Any severity", ""),
     ...Object.entries(words).map(([code, name]) => new Option(name, code)));
   if (filters.nSeverity && !(filters.nSeverity in words)) {
@@ -688,26 +693,21 @@ function ncFilters() {
    supervisor looking for one to close read two filters that seemed to mean
    one thing (card 2026-11-29-close-nonconformance). Each option says how many
    it holds under the other filters, so "Decided, not closed · 0" answers the
-   question before it is asked. Three counts make all five. */
-const NC_STATE_GROUPS = ["open,under_review", "dispositioned", "closed"];
-
+   question before it is asked. The server counts each state under the other
+   filters (`by_status`); an option holds the states its value names, and
+   "Any status" holds them all. */
 async function countNcScopes() {
-  const others = new URLSearchParams();
-  for (const [key, value] of ncFilters()) if (key !== "status") others.append(key, value);
-  const totals = await Promise.all(NC_STATE_GROUPS.map((group) => {
-    const p = new URLSearchParams({ limit: "1" });
-    for (const one of group.split(",")) p.append("status", one);
-    for (const [key, value] of others) p.append(key, value);
-    return api(`/quality/nonconformances?${p}`).then((page) => page.total);
-  }));
-  const [waiting, decided, closed] = totals;
-  return {
-    "open,under_review,dispositioned": waiting + decided,
-    "open,under_review": waiting,
-    dispositioned: decided,
-    closed,
-    "": waiting + decided + closed,
-  };
+  // offset=0 changes nothing; it keeps the counts' request `limit=1&...`
+  // even with no other filter, the address a slow-runner test holds back.
+  const p = new URLSearchParams({ limit: "1", offset: "0" });
+  for (const [key, value] of ncFilters()) if (key !== "status") p.append(key, value);
+  const byStatus = (await api(`/quality/nonconformances?${p}`)).by_status;
+  const counts = {};
+  for (const option of $("#n-status").options) {
+    const states = option.value ? option.value.split(",") : Object.keys(byStatus);
+    counts[option.value] = states.reduce((sum, state) => sum + (byStatus[state] || 0), 0);
+  }
+  return counts;
 }
 
 function labelNcScopes(counts) {
@@ -967,7 +967,9 @@ $("#n-q").addEventListener("input", () => {
   wireDisposition();
   wireRaiseForm();
   readUrl();
-  severityNames = ((await api("/quality/severities").catch(() => null)) || {}).names || {};
+  const severities = (await api("/quality/severities").catch(() => null)) || {};
+  severityNames = severities.names || {};
+  builtInSeverities = severities.built_in || [];
   fillSeverityFilter();
   await refresh();
   setInterval(refresh, REFRESH_MS);

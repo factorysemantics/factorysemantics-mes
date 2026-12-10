@@ -48,10 +48,12 @@ def catalog(db: ReadDbDep) -> dict:
     A plant that has approved nothing gets an empty map and a total of zero,
     which is what the write path reads as *there is no vocabulary here yet* -
     and the column goes on taking what it is given, exactly as it does today.
+    `built_in` is the two codes the product writes itself, the ones a plant
+    with no list of its own still sees raised.
     """
     sentences = severities.catalog(db)
     return {"severities": sentences, "names": severities.names(db),
-            "total": len(sentences)}
+            "total": len(sentences), "built_in": [code for code, _ in severities.PRODUCT_WRITES]}
 
 
 @router.get("/severities/drafts")
