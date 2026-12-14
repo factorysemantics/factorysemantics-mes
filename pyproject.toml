@@ -48,7 +48,7 @@ dependencies = [
     # fresh `pip install factorysemantics-mes` got that afternoon. Lift the
     # limit when a fastapi release works with 1.46; the scheduled
     # "released package" workflow is what says so.
-    "opentelemetry-api<1.46",
+    "opentelemetry-api<1.47",
     "uvicorn[standard]>=0.30",
     "alembic>=1.13",
     "pydantic-settings>=2.4",
@@ -95,7 +95,7 @@ docs = [
 dev = [
     "pytest>=8",
     "pytest-asyncio>=0.24",
-    "ruff==0.17.5",
+    "ruff==0.17.7",
     # The UI conformance loop drives a real browser. Dev-only by principle 5:
     # a plant PC renders the screens; it never carries the tooling that
     # audits them.
